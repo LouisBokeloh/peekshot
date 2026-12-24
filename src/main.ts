@@ -4,12 +4,14 @@ import { hitZone, visibleCrop, type Detection } from './geometry';
 import { decide, scoresFor, signature, type Known, type Pixels, type Signature } from './identity';
 import { sound, unlockSound } from './sound';
 import { Tracker, type Track } from './tracker';
+import { Life } from './life';
+import { OutView } from './out-view';
 import { MAX_HP, WEAPONS, type Weapon } from './weapons';
 import { playIntro, wordmark } from './intro';
 import { runTutorial } from './tutorial';
 import { renderWeapons, type WeaponImages } from './weapon-view';
 
-interface Player extends Known { name: string; colour: string; hp: number; outs: number }
+interface Player extends Known { name: string; colour: string; life: Life }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const game = $('game'), video = $<HTMLVideoElement>('camera'), gun = $('gun'), crosshair = $('crosshair');
@@ -33,6 +35,9 @@ let detector: Detector | undefined;
 let switching = false;
 let tracker = new Tracker();
 let players: Player[] = [];
+/** The own health. Until phones are connected, only the preview can take it away. */
+const me = new Life();
+const outView = new OutView();
 let zoom = 1;
 let weapon: Weapon = WEAPONS[1]!;
 const ammo = new Map(WEAPONS.map((w) => [w.id, w.magazine]));
@@ -93,11 +98,13 @@ function notice(text: string, ms = 2500) {
 
 function drawPlayers() {
   $('players').replaceChildren(...players.map((p) => {
-    const card = el('div', p.hp ? 'player' : 'player down');
+    const now = performance.now(), { hp } = p.life, state = p.life.state(now);
+    const card = el('div', `player ${state}`);
     card.style.setProperty('--c', p.colour);
     const line = el('p'), bar = el('div'), fill = el('i');
-    line.append(el('span', '', p.name), el('span', '', p.hp ? String(p.hp) : 'raus'));
-    fill.style.transform = `scaleX(${p.hp / MAX_HP})`;
+    line.append(el('span', '', p.name), el('span', '', hp ? String(hp) : `raus, ${p.life.secondsLeft(now)}`));
+    // While out, the bar fills up again until the player is back.
+    fill.style.transform = `scaleX(${hp ? hp / MAX_HP : p.life.waited(now)})`;
     bar.append(fill);
     card.append(line, bar);
     return card;
@@ -141,7 +148,11 @@ function drawTags(tracks: Track[]) {
     const top = box.y * innerHeight;
     node.classList.toggle('inside', top < 100);
     node.style.setProperty('--label', `${74 - top}px`);
-    node.firstElementChild!.textContent = player ? player.name : players.length ? 'Wer ist das?' : 'Person erkannt';
+    const now = performance.now(), state = player?.life.state(now);
+    node.classList.toggle('gone', state === 'out');
+    node.firstElementChild!.textContent = !player ? (players.length ? 'Wer ist das?' : 'Person erkannt')
+      : state === 'out' ? `${player.name} ist raus, noch ${player.life.secondsLeft(now)}`
+        : state === 'shield' ? `${player.name} ist geschützt` : player.name;
   }
 }
 
@@ -217,12 +228,26 @@ function look(now: number) {
     pixels && players.length > 1 ? scoresFor(signature(pixels, d.box), players) : new Map(players.map((p) => [p.id, 1])));
   drawTags(tracks);
   const aimed = aimedTrack();
-  crosshair.classList.toggle('on', !!aimed);
+  // Red only means one thing: this shot would count.
+  const target = aimed && who(aimed.track);
+  crosshair.classList.toggle('on', !!aimed && (!target || target.life.state(performance.now()) === 'alive'));
   if (scan) collect(aimed?.track, pixels, now);
 }
 
-function loop(now: number) {
+let countdowns = '';
+/** Moves everything on that depends on time alone. */
+function tick(now: number) {
+  for (const p of players) p.life.update(now);
+  me.update(now);
+  outView.update(me, now, { name: players[0]?.name ?? 'Spieler 1', colour: players[0]?.colour ?? COLOURS[0]! });
+  const next = players.map((p) => `${p.life.state(now)}${p.life.secondsLeft(now)}`).join();
+  if (next !== countdowns) { countdowns = next; drawPlayers(); }
+}
+
+function loop() {
+  const now = performance.now();
   look(now);
+  tick(now);
   if (firing && weapon.auto) shoot();
   requestAnimationFrame(loop);
 }
@@ -230,7 +255,7 @@ function loop(now: number) {
 // --- Shooting ---------------------------------------------------------------
 function shoot() {
   const now = performance.now();
-  if (now < nextShot || reloadTimer || game.dataset.screen !== 'play') return;
+  if (now < nextShot || reloadTimer || game.dataset.screen !== 'play' || me.state(now) === 'out') return;
   const left = ammo.get(weapon.id)!;
   if (left === 0) { sound.empty(); reload(); return; }
   nextShot = now + weapon.delay;
@@ -253,17 +278,15 @@ function shoot() {
     sound.hit();
     return;
   }
-  if (!player.hp) return;
-  player.hp = Math.max(0, player.hp - damage);
-  if (player.hp) {
+  const result = player.life.hit(damage, now);
+  if (result === 'ignored') return;
+  if (result === 'hit') {
     float(`+${damage}`, label, aimed.zone);
     sound[aimed.zone === 'head' ? 'head' : 'hit']();
   } else {
-    player.outs++;
     float('Raus!', player.name, 'out');
     sound.out();
     navigator.vibrate?.([40, 40, 80]);
-    setTimeout(() => { player.hp = MAX_HP; drawPlayers(); }, 3000);
   }
   drawPlayers();
 }
@@ -308,7 +331,7 @@ function collect(track: Track | undefined, pixels: Pixels | undefined, now: numb
   $('ring').style.setProperty('--p', String((scan.samples.length / SCAN_SAMPLES) * 100));
   if (scan.samples.length < SCAN_SAMPLES) return;
   const index = players.length;
-  players.push({ id: `p${index + 1}`, name: `Spieler ${index + 1}`, colour: COLOURS[index]!, hp: MAX_HP, outs: 0, samples: scan.samples });
+  players.push({ id: `p${index + 1}`, name: `Spieler ${index + 1}`, colour: COLOURS[index]!, life: new Life(), samples: scan.samples });
   tracker = new Tracker();
   sound.scanned();
   endScan();
@@ -485,6 +508,11 @@ function setup() {
       () => panelStatus('Kopiert. Füg sie im Chat ein.'),
       () => panelStatus('Kopieren ging nicht. Mach stattdessen einen Screenshot.', true),
     );
+  });
+  $('preview-out').addEventListener('click', () => {
+    $('panel').hidden = true;
+    clearInterval(panelTimer);
+    me.hit(MAX_HP, performance.now());
   });
   $('reset').addEventListener('click', () => {
     players = [];
