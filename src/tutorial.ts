@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { Figure, LIME, ROSE, buildRoom, freeScene, glow, mesh, solid, stretch } from './scene3d';
 import { FULL_HP, STEPS, ease, hpAt, lastShot, type Step } from './tutorial-steps';
-import { buildGun } from './weapon-view';
-import { WEAPONS } from './weapons';
+import { buildWeapon } from './weapon-models';
+import { weaponById } from './weapons';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 class Stage {
@@ -39,9 +39,9 @@ class Stage {
     this.scanner.add(track, this.progress, this.sweep);
     this.home.add(buildRoom(), this.me.root, this.rival.root, this.tracer, this.spark, this.scanner);
 
-    WEAPONS.forEach((weapon, i) => {
-      const stand = new THREE.Group(), gun = buildGun(weapon);
-      gun.scale.setScalar(0.36);
+    (['shotgun', 'rifle', 'sniper'] as const).forEach((id, i) => {
+      const stand = new THREE.Group(), gun = buildWeapon(weaponById(id)).root;
+      gun.scale.setScalar(0.25);
       gun.position.y = 1.15;
       gun.name = 'gun';
       stand.add(gun, mesh(new THREE.CylinderGeometry(0.6, 0.68, 0.3, 48), solid(0x3c4668), 0, 0.15, 0));

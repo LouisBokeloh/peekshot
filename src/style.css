@@ -55,16 +55,21 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #crosshair i:nth-child(4) { transform: rotate(270deg) translateY(calc(-1 * var(--gap) - 5px)); }
 #crosshair b { position: absolute; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: currentColor; }
 
-/* Weapon */
-#gun { right: 4%; bottom: 0; height: min(100%, 560px); aspect-ratio: 1.5; transform-origin: 70% 100%; pointer-events: none; }
-#gun img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.45)); }
-#gun.kick { animation: kick 0.13s ease-out; }
-#gun.reloading { transform: translateY(38%) rotate(9deg); transition: transform 0.25s ease-in; }
-#gun:not(.reloading) { transition: transform 0.2s ease-out; }
-#flash { position: absolute; width: 21%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; opacity: 0; background: radial-gradient(circle, #fff 0 12%, #e6ffa6 26%, rgb(200 255 77 / 0.45) 42%, transparent 68%); }
-#gun.kick #flash { animation: flash 0.09s; }
-@keyframes kick { 25% { transform: translate(2.5%, 4%) rotate(-2.5deg); } }
-@keyframes flash { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+/* Weapon, drawn in 3D. Here it only breathes a little. */
+#gun { right: 4%; bottom: 0; height: min(100%, 560px); aspect-ratio: 1.5; pointer-events: none; animation: breathe 4.5s ease-in-out infinite; }
+#gun canvas { width: 100%; height: 100%; display: block; }
+@keyframes breathe { 50% { transform: translate(0.4%, 1.1%); } }
+
+/* Looking through the sight of the weapon. Every weapon has its own, see sights.ts. */
+#sight { inset: 0; overflow: hidden; pointer-events: none; opacity: 0; visibility: hidden; background: radial-gradient(circle at center, transparent 34vh, rgb(4 6 11 / var(--shade)) 78vh); transition: opacity 0.12s, visibility 0.12s; }
+#sight-art { display: block; width: 100%; height: 100%; overflow: visible; stroke: none; stroke-linecap: butt; transform: translateY(34%) scale(1.12); transition: transform var(--raise) cubic-bezier(0.2, 0.9, 0.3, 1); }
+#sight .aim { stroke: currentColor; color: var(--lime); }
+#sight .aim.dot { fill: currentColor; stroke: none; }
+#sight .aim.ink { color: #0a0d14; filter: drop-shadow(0 0 0.6px rgb(255 255 255 / 0.9)); }
+#crosshair.on ~ #sight .aim { color: var(--rose); }
+#game.aiming #sight { opacity: 1; visibility: visible; }
+#game.aiming #sight-art { transform: none; }
+#game.aiming :is(#crosshair, #gun) { visibility: hidden; }
 
 /* Hit numbers */
 .float { position: absolute; left: 50%; top: 50%; text-align: center; font-weight: 900; font-size: 44px; line-height: 1; font-style: italic; text-shadow: 0 3px 0 rgb(0 0 0 / 0.55), 0 0 18px rgb(0 0 0 / 0.5); animation: float 0.8s ease-out forwards; }
@@ -98,9 +103,37 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #torch[aria-pressed="true"] { background: var(--lime); color: var(--ink); }
 #weapons { position: absolute; left: calc(var(--left) + 72px); bottom: var(--bottom); display: flex; gap: 8px; }
 .weapon { width: 84px; height: 58px; border-radius: 14px; background: var(--glass); border: 1.5px solid var(--line); overflow: hidden; position: relative; }
-.weapon img { position: absolute; width: 104px; max-width: none; left: -11px; top: -13px; filter: brightness(2.1); }
+.weapon img { position: absolute; width: 78px; left: 2px; top: 1px; filter: brightness(1.7); }
 .weapon span { position: absolute; left: 8px; bottom: 4px; font-size: 11px; font-weight: 700; text-shadow: 0 1px 3px #000; }
 .weapon[aria-pressed="true"] { border-color: var(--lime); }
+.weapon.all { width: 66px; font-size: 12px; font-weight: 700; line-height: 1.2; }
+
+/* All weapons, later the shop */
+#arsenal { inset: 0; z-index: 2; display: grid; place-items: center; padding: 10px var(--right) 10px var(--left); background: rgb(5 7 14 / 0.6); }
+#arsenal .card { width: min(860px, 100%); }
+#arsenal header p { color: var(--soft); font-size: 13px; margin-top: 2px; }
+#arsenal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; margin-top: 12px; }
+.offer { text-align: left; padding: 8px 12px 12px; border-radius: 18px; background: linear-gradient(#222b45, #1a2136); border: 1.5px solid rgb(255 255 255 / 0.07); touch-action: pan-y; transition: transform 0.12s; }
+.offer:active { transform: scale(0.97); }
+.offer[aria-pressed="true"] { border-color: var(--lime); }
+.offer img { display: block; width: 100%; aspect-ratio: 2; object-fit: contain; filter: brightness(1.5); }
+.offer-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.offer-title strong { font-size: 16px; }
+.offer-title span { color: var(--lime); font-weight: 750; font-size: 14px; font-variant-numeric: tabular-nums; }
+.offer p { color: var(--soft); font-size: 12.5px; margin: 1px 0 8px; }
+.stats { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; }
+.stats small { color: var(--soft); font-size: 11px; }
+.stats i { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #dfe6ff calc(var(--v) * 100%), rgb(255 255 255 / 0.13) 0); }
+/* On a phone held sideways all seven fit without scrolling. */
+@media (max-height: 450px) and (min-width: 700px) {
+  #arsenal .card { padding-block: 12px; }
+  #arsenal header p, .offer p { display: none; }
+  #arsenal-list { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+  .offer { padding: 6px 12px 8px; border-radius: 16px; }
+  .offer img { height: 52px; aspect-ratio: auto; }
+  .offer-title { margin-bottom: 3px; }
+  .stats { gap: 0 8px; }
+}
 #right { position: absolute; right: var(--right); bottom: var(--bottom); display: flex; align-items: flex-end; gap: 12px; }
 #fire { width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center; background: rgb(11 14 22 / 0.55); border: 3px solid #fff; transition: transform 0.08s, background 0.08s; }
 #fire svg { width: 40px; }
@@ -112,7 +145,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 
 /* Being out */
 #game.is-out #camera { filter: grayscale(1) brightness(0.45); }
-#game.is-out :is(#hud, #gun, #crosshair, #tags, #floats) { display: none; }
+#game.is-out :is(#hud, #gun, #crosshair, #sight, #tags, #floats) { display: none; }
 #out { inset: 0; z-index: 1; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-content: center; align-items: center; column-gap: 40px; padding: 16px max(8vw, var(--right)) 16px max(8vw, var(--left)); background: radial-gradient(ellipse at center, transparent 20%, rgb(120 8 36 / 0.62)); animation: out-in 0.35s ease-out; }
 .out-text h2 { font-size: clamp(42px, 8.4vw, 92px); line-height: 0.96; font-weight: 900; font-style: italic; letter-spacing: -0.045em; text-shadow: 0 4px 24px rgb(0 0 0 / 0.5); animation: out-slam 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); }
 .out-text p { margin-top: 12px; font-size: 19px; }
@@ -248,7 +281,8 @@ fieldset button[aria-pressed="true"] { border-color: var(--lime); color: var(--l
 /* Which screen is shown */
 #game[data-screen="start"] #start { display: grid; }
 #game[data-screen="scan"] #scanner { display: grid; }
-#game[data-screen="start"] :is(#hud, #crosshair, #gun, #tags), #game[data-screen="scan"] :is(#hud, #gun) { display: none; }
+#game[data-screen="start"] :is(#hud, #crosshair, #gun, #tags, #sight), #game[data-screen="scan"] :is(#hud, #gun, #sight) { display: none; }
+#game[data-screen="scan"] #crosshair { visibility: visible; }
 
 #rotate { inset: 0; display: none; place-content: center; justify-items: center; gap: 10px; background: var(--ink); text-align: center; padding: 24px; }
 #rotate svg { width: 84px; color: var(--lime); animation: tilt 2.4s ease-in-out infinite; }
@@ -277,10 +311,10 @@ fieldset button[aria-pressed="true"] { border-color: var(--lime); color: var(--l
 }
 @media (max-width: 740px) {
   .weapon { width: 66px; }
-  .weapon img { width: 84px; left: -10px; top: -7px; }
+  .weapon img { width: 62px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .out-text h2, #out-seconds.beat, #gun.kick, #rotate svg, #tutorial-card.in .words { animation: none; }
+  .out-text h2, #out-seconds.beat, #gun, #rotate svg, #tutorial-card.in .words { animation: none; }
   .float { animation-name: fade; transform: translate(44px, -60px); }
   @keyframes fade { 70% { opacity: 1; } 100% { opacity: 0; } }
 }

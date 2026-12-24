@@ -1,101 +1,203 @@
 import * as THREE from 'three';
-import type { Weapon } from './weapons';
+import { gunPose } from './gun-pose';
+import { buildWeapon, type Gun } from './weapon-models';
+import type { Weapon, WeaponId } from './weapons';
 
-type Vec = [number, number, number];
-type Part = [size: Vec, at: Vec, colour: number, glow?: boolean];
-
-const DARK = 0x1b2130, MID = 0x39445c, LIGHT = 0x64738f, ACCENT = 0xc8ff4d, GLASS = 0x9fd8ff;
-
-// z points at the player, the muzzle is at negative z.
-const PARTS: Record<Weapon['id'], Part[]> = {
-  pistol: [
-    [[0.42, 0.42, 2.3], [0, 0.2, -0.4], MID],
-    [[0.36, 0.3, 2.1], [0, -0.08, -0.35], DARK],
-    [[0.34, 1.1, 0.55], [0, -0.7, 0.45], DARK],
-    [[0.44, 0.06, 1.5], [0, 0.44, -0.5], LIGHT],
-    [[0.45, 0.07, 0.5], [0, 0.2, 0.2], ACCENT, true],
-    [[0.08, 0.14, 0.1], [0, 0.52, -1.4], ACCENT, true],
-  ],
-  rifle: [
-    [[0.55, 0.62, 2.6], [0, 0, 0.2], MID],
-    [[0.42, 0.42, 2], [0, 0.02, -1.9], DARK],
-    [[0.2, 0.2, 1.5], [0, 0.05, -3.3], LIGHT],
-    [[0.3, 0.3, 0.4], [0, 0.05, -4], DARK],
-    [[0.34, 1.2, 0.6], [0, -0.8, -0.4], DARK],
-    [[0.42, 0.5, 1.3], [0, -0.1, 1.9], DARK],
-    [[0.3, 0.1, 2.6], [0, 0.37, -0.4], LIGHT],
-    [[0.44, 0.4, 0.75], [0, 0.6, 0.25], DARK],
-    [[0.3, 0.26, 0.77], [0, 0.61, 0.25], GLASS, true],
-    [[0.57, 0.08, 1.2], [0, 0.12, 0.1], ACCENT, true],
-    [[0.44, 0.06, 0.9], [0, 0.1, -1.9], ACCENT, true],
-  ],
-  sniper: [
-    [[0.5, 0.6, 3], [0, 0, 0.4], MID],
-    [[0.24, 0.24, 4.2], [0, 0.08, -2.9], LIGHT],
-    [[0.38, 0.34, 0.6], [0, 0.08, -4.9], DARK],
-    [[0.4, 0.4, 1.7], [0, -0.04, -1.5], DARK],
-    [[0.3, 0.8, 0.5], [0, -0.6, 0], DARK],
-    [[0.44, 0.44, 2], [0, 0.66, 0.1], DARK],
-    [[0.54, 0.54, 0.4], [0, 0.66, -0.9], MID],
-    [[0.32, 0.32, 0.05], [0, 0.66, 1.12], GLASS, true],
-    [[0.52, 0.07, 1.8], [0, 0.14, 0.3], ACCENT, true],
-  ],
-};
-
-export interface WeaponImages {
-  /** The view of the player holding it. */
-  held: string;
-  side: string;
-  /** Where the muzzle is in the held image, 0..1. */
-  muzzle: { x: number; y: number };
+function studio() {
+  const scene = new THREE.Scene();
+  const sun = new THREE.DirectionalLight(0xffffff, 3);
+  sun.position.set(-3, 5, 3);
+  const rim = new THREE.DirectionalLight(0x9fb4ff, 1.2);
+  rim.position.set(4, 2, -4);
+  scene.add(new THREE.HemisphereLight(0xdfe9ff, 0x2a2440, 2.2), sun, rim);
+  return scene;
 }
 
-export function buildGun(weapon: Weapon): THREE.Group {
-  const gun = new THREE.Group();
-  for (const [size, at, color, glow] of PARTS[weapon.id]) {
-    const material = glow
-      ? new THREE.MeshBasicMaterial({ color })
-      : new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.25 });
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
-    mesh.position.set(...at);
-    gun.add(mesh);
-  }
-  return gun;
-}
-
-/** Renders each weapon once to images. During play only CSS moves them, so the GPU stays free for the detector. */
-export function renderWeapons(weapons: Weapon[]): Map<Weapon['id'], WeaponImages> {
-  const images = new Map<Weapon['id'], WeaponImages>();
-  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
-  renderer.setSize(960, 640, false);
+/** The view of the player who holds the weapon. */
+function heldCamera() {
   const camera = new THREE.PerspectiveCamera(42, 1.5, 0.1, 50);
   camera.position.set(-1.15, 1.75, 4.2);
   camera.lookAt(0.15, 0.35, -2.4);
-  const sideCamera = new THREE.OrthographicCamera(-3.9, 3.9, 2.6, -2.6, 0.1, 50);
-  sideCamera.position.set(-10, 0, -0.9);
-  sideCamera.lookAt(0, 0, -0.9);
+  return camera;
+}
+const HELD_AT = new THREE.Vector3(0.95, -0.35, 0.3);
+const HELD_TURN = 0.12;
+
+export interface WeaponImages { held: string; side: string }
+
+/** Still pictures for buttons and for the tutorial. */
+export function renderWeapons(weapons: Weapon[]): Map<WeaponId, WeaponImages> {
+  const images = new Map<WeaponId, WeaponImages>();
+  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+  const camera = heldCamera();
+  const side = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50);
+  side.position.set(-10, 0, 0);
+  side.lookAt(0, 0, 0);
   for (const weapon of weapons) {
-    const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xdfe9ff, 0x2a2440, 2.2));
-    const sun = new THREE.DirectionalLight(0xffffff, 3);
-    sun.position.set(-3, 5, 3);
-    scene.add(sun);
-    const gun = buildGun(weapon);
-    gun.position.set(0.95, -0.35, 0.3);
-    gun.rotation.y = 0.12;
-    scene.add(gun);
+    const scene = studio(), { root } = buildWeapon(weapon);
+    scene.add(root);
+    root.position.copy(HELD_AT);
+    root.rotation.y = HELD_TURN;
+    renderer.setSize(720, 480, false);
     renderer.render(scene, camera);
     const held = renderer.domElement.toDataURL('image/png');
-    const tip = Math.min(...PARTS[weapon.id].map(([size, at]) => at[2] - size[2] / 2));
-    const barrel = PARTS[weapon.id].find(([size, at]) => at[2] - size[2] / 2 === tip)!;
-    const point = gun.localToWorld(new THREE.Vector3(0, barrel[1][1], tip)).project(camera);
-    gun.position.set(0, 0, 0);
-    gun.rotation.y = 0;
-    renderer.render(scene, sideCamera);
-    const side = renderer.domElement.toDataURL('image/png');
-    images.set(weapon.id, { held, side, muzzle: { x: (point.x + 1) / 2, y: (1 - point.y) / 2 } });
+
+    // From the side, every weapon fills its picture, but small ones stay a little smaller.
+    root.position.set(0, 0, 0);
+    root.rotation.y = 0;
+    const bounds = new THREE.Box3().setFromObject(root), middle = bounds.getCenter(new THREE.Vector3()), size = bounds.getSize(new THREE.Vector3());
+    const half = Math.max(size.z / 2, size.y, 1.9) * 1.06;
+    Object.assign(side, { left: -half, right: half, top: half / 2, bottom: -half / 2 });
+    side.position.set(-10, middle.y, middle.z);
+    side.updateProjectionMatrix();
+    renderer.setSize(480, 240, false);
+    renderer.render(scene, side);
+    images.set(weapon.id, { held, side: renderer.domElement.toDataURL('image/png') });
+    free(root);
   }
   renderer.dispose();
   renderer.forceContextLoss();
   return images;
+}
+
+function free(root: THREE.Object3D) {
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.geometry.dispose();
+    (o.material as THREE.Material).dispose();
+  });
+}
+
+interface Casing { mesh: THREE.Mesh; born: number; way: THREE.Vector3 }
+const CASING_MS = 650;
+
+/**
+ * The weapon in the hand of the player, in real 3D. It only draws while something moves,
+ * so the graphics chip is free for the detector the rest of the time.
+ */
+export class GunView {
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = studio();
+  private readonly camera = heldCamera();
+  private readonly holder = new THREE.Group();
+  private readonly guns = new Map<WeaponId, Gun>();
+  private readonly flash = new THREE.Group();
+  private readonly flashLight = new THREE.PointLight(0xe6ffa6, 0, 9, 1.4);
+  private readonly casings: Casing[] = [];
+  private weapon: Weapon | undefined;
+  private shotAt = -Infinity;
+  private drawnAt = -Infinity;
+  private reloadAt = -Infinity;
+  private shots = 0;
+  private dirty = true;
+
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    this.holder.position.copy(HELD_AT);
+    this.holder.rotation.y = HELD_TURN;
+    const spike = (length: number, width: number, colour: number, turn: number) => {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(width, length, 4), new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.92 }));
+      m.position.set(Math.cos(turn) * length * 0.42, Math.sin(turn) * length * 0.42, -0.1);
+      m.rotation.z = turn - Math.PI / 2;
+      this.flash.add(m);
+    };
+    for (let i = 0; i < 6; i++) spike(i % 2 ? 0.75 : 1.15, 0.17, i % 2 ? 0xc8ff4d : 0xf4ffd6, (i / 6) * Math.PI * 2 + 0.3);
+    const front = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.6, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    front.rotation.x = -Math.PI / 2;
+    front.position.z = -0.7;
+    this.flash.add(front, new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff })));
+    this.scene.add(this.holder, this.flashLight);
+    this.holder.add(this.flash);
+  }
+
+  equip(weapon: Weapon, now: number) {
+    if (this.weapon) this.guns.get(this.weapon.id)!.root.visible = false;
+    let gun = this.guns.get(weapon.id);
+    if (!gun) {
+      gun = buildWeapon(weapon);
+      this.guns.set(weapon.id, gun);
+      this.holder.add(gun.root);
+    }
+    gun.root.visible = true;
+    this.flash.position.copy(gun.muzzle);
+    this.weapon = weapon;
+    this.drawnAt = now;
+    this.shotAt = this.reloadAt = -Infinity;
+    this.dirty = true;
+  }
+
+  fire(now: number) {
+    this.shotAt = now;
+    this.shots++;
+    this.flash.rotation.z = this.shots * 1.7;
+    this.flash.scale.setScalar(0.8 + (this.shots % 3) * 0.18 + this.weapon!.kick * 0.15);
+    // A revolver keeps its casings, the pump throws them out a moment later.
+    if (this.weapon!.id !== 'revolver') this.eject(now + (this.weapon!.delay > 600 ? this.weapon!.delay * 0.45 : 20));
+  }
+
+  startReload(now: number) { this.reloadAt = now; }
+  stopReload() { this.reloadAt = -Infinity; this.dirty = true; }
+
+  private eject(born: number) {
+    const old = this.casings.length >= 8 ? this.casings.shift() : undefined;
+    const big = this.weapon!.id === 'shotgun';
+    const mesh = old?.mesh ?? new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 10), new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.6 }));
+    (mesh.material as THREE.MeshStandardMaterial).color.set(big ? 0xff5f7c : 0xe9d9a8);
+    mesh.scale.setScalar(big ? 1.5 : 1);
+    if (!old) this.holder.add(mesh);
+    const n = this.shots;
+    this.casings.push({ mesh, born, way: new THREE.Vector3(2.6 + (n % 3) * 0.4, 3.4 + (n % 4) * 0.35, 0.7 + (n % 2) * 0.6) });
+  }
+
+  /** Call this for every frame. */
+  draw(now: number) {
+    const { weapon, canvas } = this;
+    if (!weapon) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight, ratio = Math.min(devicePixelRatio, 1.5);
+    if (w && (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio))) {
+      this.renderer.setPixelRatio(ratio);
+      this.renderer.setSize(w, h, false);
+      this.dirty = true;
+    }
+    const pose = gunPose(weapon, { shot: now - this.shotAt, drawn: now - this.drawnAt, reload: now - this.reloadAt, shots: this.shots });
+    const flying = this.casings.some((c) => now - c.born < CASING_MS);
+    if (!pose.busy && !flying && !this.dirty) return;
+    // One more picture after the last movement, so everything comes to rest.
+    this.dirty = pose.busy || flying;
+
+    const { root, moving } = this.guns.get(weapon.id)!;
+    // Short weapons are held a little closer to the middle.
+    const near = weapon.id === 'pistol' || weapon.id === 'revolver' || weapon.id === 'smg' ? 0.32 : 0;
+    root.position.set(pose.side - near, pose.up + near, pose.back - near);
+    root.rotation.set(pose.pitch, 0, pose.roll);
+    if (moving.slide) moving.slide.position.z = pose.slide;
+    if (moving.pump) moving.pump.position.z = pose.pump * 0.85;
+    if (moving.bolt) {
+      moving.bolt.position.z = pose.bolt * (weapon.id === 'revolver' ? 0.12 : 0.7);
+      moving.bolt.rotation.z = pose.boltTurn * 0.5;
+    }
+    if (moving.mag) {
+      moving.mag.visible = pose.magShown;
+      moving.mag.position.y = -pose.magDrop;
+    }
+    if (moving.cylinder) {
+      moving.cylinder.rotation.z = pose.cylinderTurn;
+      moving.cylinder.position.x = -pose.cylinderOut * 0.5;
+    }
+    if (moving.crane) {
+      moving.crane.visible = pose.cylinderOut > 0.05;
+      moving.crane.scale.x = Math.max(0.05, pose.cylinderOut);
+    }
+    this.flash.visible = pose.flash;
+    this.flash.position.copy(this.guns.get(weapon.id)!.muzzle).applyEuler(root.rotation).add(root.position);
+    this.flashLight.intensity = pose.flash ? 60 : 0;
+    this.flashLight.position.copy(this.holder.localToWorld(this.flash.position.clone()));
+    for (const { mesh, born, way } of this.casings) {
+      const s = (now - born) / 1000;
+      mesh.visible = s > 0 && s * 1000 < CASING_MS;
+      mesh.position.set(0.3 + way.x * s, 0.3 + way.y * s - 8 * s * s, 0.2 + way.z * s);
+      mesh.rotation.set(s * 14, s * 9, s * 17);
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
 }
