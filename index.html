@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0e16" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- Nothing may leave the phone: this also stops the usage reports MediaPipe sends to Google. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'self'" />
+    <title>Peekshot</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <main id="game" data-screen="start">
+      <video id="camera" playsinline muted autoplay></video>
+      <div id="shade"></div>
+      <div id="tags"></div>
+      <div id="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
+      <div id="floats"></div>
+      <div id="gun"><span id="flash"></span><img id="gun-image" alt="" /></div>
+
+      <section id="hud">
+        <header>
+          <button id="menu" class="square" aria-label="Messwerte und Einstellungen">
+            <svg viewBox="0 0 24 24"><path d="M4 19V11M12 19V5M20 19v-6" /></svg>
+          </button>
+          <div id="players"></div>
+          <button id="scan" class="pill">+ Spieler scannen</button>
+        </header>
+        <p id="notice" role="status"></p>
+        <button id="zoom" class="round" aria-label="Zoom">1×</button>
+        <div id="weapons"></div>
+        <div id="right">
+          <button id="reload" aria-label="Nachladen"><strong id="ammo">0</strong><small id="ammo-max"></small></button>
+          <button id="fire" aria-label="Schießen">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" /><path d="M12 2v5M12 17v5M2 12h5M17 12h5" /></svg>
+          </button>
+        </div>
+      </section>
+
+      <section id="scanner">
+        <div id="ring"></div>
+        <p id="scan-text"></p>
+        <button id="scan-cancel" class="pill">Abbrechen</button>
+      </section>
+
+      <section id="start">
+        <div class="hero">
+          <p class="eyebrow">Prototyp</p>
+          <h1>Peek<span>shot</span></h1>
+          <p class="lead">Dein Handy ist die Waffe, deine Wohnung die Map.</p>
+          <button id="go" class="primary">Kamera starten</button>
+          <p id="start-status" role="status"></p>
+        </div>
+        <ul>
+          <li>Kamerabilder bleiben auf deinem Handy.</li>
+          <li>Gehen, nicht rennen. Treppen meiden.</li>
+          <li>Nur auf Leute zielen, die mitspielen.</li>
+        </ul>
+      </section>
+
+      <section id="panel" hidden>
+        <div class="card">
+          <header><h2>Messwerte</h2><button id="panel-close" class="pill">Schließen</button></header>
+          <dl id="metrics"></dl>
+          <fieldset>
+            <legend>Erkennung</legend>
+            <button data-model="pose">Körperpunkte</button><button data-model="person">Ganze Person</button>
+          </fieldset>
+          <fieldset>
+            <legend>Rechnet auf</legend>
+            <button data-delegate="GPU">Grafikchip</button><button data-delegate="CPU">Prozessor</button>
+          </fieldset>
+          <footer>
+            <button id="copy" class="primary">Messwerte kopieren</button>
+            <button id="reset" class="pill">Spieler löschen</button>
+          </footer>
+          <p id="panel-status" role="status"></p>
+        </div>
+      </section>
+
+      <section id="rotate">
+        <svg viewBox="0 0 48 48"><rect x="15" y="6" width="18" height="36" rx="4" /><path d="M39 30a16 16 0 0 1-8 10M9 18A16 16 0 0 1 17 8" /></svg>
+        <p>Dreh dein Handy quer</p>
+        <small>Dreht sich nichts? Schalte die Drehsperre aus.</small>
+      </section>
+    </main>
+  </body>
+</html>
