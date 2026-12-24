@@ -7,20 +7,21 @@ import { Tracker, type Track } from './tracker';
 import { Life } from './life';
 import { LightMeter, TOO_DARK, Torch, drawBrighter } from './low-light';
 import { OutView } from './out-view';
-import { MAX_HP, WEAPONS, type Weapon } from './weapons';
+import { DRAW_MS } from './gun-pose';
+import { MAX_HP, WEAPONS, damageOf, weaponById, type Weapon } from './weapons';
+import { GRAZE, SIGHTS, looksThroughSight, pellets, spreadOf } from './sights';
 import { playIntro, wordmark } from './intro';
 import { runTutorial } from './tutorial';
-import { renderWeapons, type WeaponImages } from './weapon-view';
+import { GunView, renderWeapons, type WeaponImages } from './weapon-view';
 
 interface Player extends Known { name: string; colour: string; life: Life }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const game = $('game'), video = $<HTMLVideoElement>('camera'), gun = $('gun'), crosshair = $('crosshair');
+const game = $('game'), video = $<HTMLVideoElement>('camera'), crosshair = $('crosshair');
 
 const COLOURS = ['#ff7a90', '#6fc3ff', '#c8ff4d', '#c9a0ff', '#5fe3c0'];
 const UNKNOWN = '#ffffff';
 const AIM = { x: 0.5, y: 0.5 };
-const ZOOMS = [1, 1.5, 2.5];
 /** At most 20 detections per second: enough for aiming, and the phone stays cooler. */
 const DETECT_EVERY = 50;
 const SCAN_SAMPLES = 12;
@@ -45,7 +46,9 @@ let players: Player[] = [];
 const me = new Life();
 const outView = new OutView();
 let zoom = 1;
-let weapon: Weapon = WEAPONS[1]!;
+let weapon: Weapon = weaponById('rifle');
+const slots: Weapon[] = [weapon, weaponById('pistol')];
+let gunView: GunView;
 const ammo = new Map(WEAPONS.map((w) => [w.id, w.magazine]));
 let gunImages = new Map<string, WeaponImages>();
 let firing = false;
@@ -118,13 +121,88 @@ function drawPlayers() {
   }));
 }
 
-function drawWeapon() {
-  const { held, muzzle } = gunImages.get(weapon.id)!;
-  $<HTMLImageElement>('gun-image').src = held;
-  $('flash').style.left = `${muzzle.x * 100}%`;
-  $('flash').style.top = `${muzzle.y * 100}%`;
-  for (const b of $('weapons').children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.id === weapon.id));
+/** The two weapons at hand and the way to all others. */
+function drawWeapons() {
+  const slot = (w: Weapon) => {
+    const button = el('button', 'weapon'), image = document.createElement('img');
+    image.src = gunImages.get(w.id)!.side;
+    image.alt = '';
+    button.append(image, el('span', '', w.name));
+    button.setAttribute('aria-pressed', String(w === weapon));
+    button.addEventListener('click', () => (w === weapon ? openArsenal() : take(w)));
+    return button;
+  };
+  const all = el('button', 'weapon all', 'Alle Waffen');
+  all.addEventListener('click', openArsenal);
+  $('weapons').replaceChildren(...slots.map(slot), all);
   drawAmmo();
+}
+
+/** Takes a weapon in the hand. One that is not carried yet replaces the current one. */
+function take(next: Weapon) {
+  if (next === weapon) return;
+  if (!slots.includes(next)) slots[slots.indexOf(weapon)] = next;
+  stopReload();
+  weapon = next;
+  mountSight();
+  setZoom(1);
+  const now = performance.now();
+  gunView.equip(weapon, now);
+  nextShot = now + DRAW_MS;
+  sound.draw();
+  drawWeapons();
+}
+
+function setZoom(next: number) {
+  zoom = next;
+  const text = `${String(zoom).replace('.', ',')}×`;
+  video.style.transform = `scale(${zoom})`;
+  $('zoom').textContent = text;
+  drawSight();
+}
+
+const aiming = () => looksThroughSight(weapon, zoom, reloadTimer !== 0);
+const drawSight = () => game.classList.toggle('aiming', aiming());
+
+function mountSight() {
+  const { art, raise, shade, spread } = SIGHTS[weapon.id];
+  $('sight-art').innerHTML = art;
+  $('sight').style.setProperty('--raise', `${raise}ms`);
+  $('sight').style.setProperty('--shade', String(shade));
+  // From the hip, the crosshair opens as wide as the pellets fly.
+  if (spread[0]) crosshair.style.setProperty('--gap', `${spread[0] * 100}vh`);
+  else crosshair.style.removeProperty('--gap');
+}
+
+/** The sight jumps up with the shot and settles again, every weapon in its own way. */
+function kickSight() {
+  if (!aiming()) return;
+  const { jump } = SIGHTS[weapon.id], duration = Math.max(110, Math.min(560, weapon.delay * 1.1));
+  const side = (stats.shots % 2 ? 1 : -1) * jump * 0.18;
+  $('sight-art').animate([{ transform: 'none' }, { transform: `translate(${side}%, ${-jump}%) scale(${1 + jump / 90})`, offset: 0.14 }, { transform: `translateY(${jump * 0.12}%)`, offset: 0.65 }, { transform: 'none' }], { duration, easing: 'ease-out' });
+  video.animate([{ transform: `scale(${zoom})` }, { transform: `translateY(${jump * 0.25}%) scale(${zoom * (1 + jump / 200)})`, offset: 0.14 }, { transform: `scale(${zoom})` }], { duration, easing: 'ease-out' });
+}
+
+function openArsenal() {
+  const most = (value: (w: Weapon) => number) => Math.max(...WEAPONS.map(value));
+  const rate = (w: Weapon) => 1000 / w.delay;
+  $('arsenal-list').replaceChildren(...WEAPONS.map((w) => {
+    const card = el('button', 'offer'), image = document.createElement('img'), stats = el('div', 'stats');
+    image.src = gunImages.get(w.id)!.side;
+    image.alt = '';
+    const title = el('div', 'offer-title');
+    title.append(el('strong', '', w.name), el('span', '', w.price ? String(w.price) : 'frei'));
+    for (const [name, share] of [['Schaden', w.body / most((x) => x.body)], ['Tempo', rate(w) / most(rate)], ['Magazin', w.magazine / most((x) => x.magazine)]] as const) {
+      const bar = el('i');
+      bar.style.setProperty('--v', String(Math.max(0.06, share)));
+      stats.append(el('small', '', name), bar);
+    }
+    card.append(image, title, el('p', '', w.role), stats);
+    card.setAttribute('aria-pressed', String(w === weapon));
+    card.addEventListener('click', () => { $('arsenal').hidden = true; take(w); });
+    return card;
+  }));
+  $('arsenal').hidden = false;
 }
 
 function drawAmmo() {
@@ -173,14 +251,18 @@ function float(text: string, label: string, kind = '') {
 // --- Seeing -----------------------------------------------------------------
 const who = (track: Track) => players.find((p) => p.id === decide(track.scores));
 
-function aimedTrack(): { track: Track; zone: 'head' | 'body' } | null {
-  const now = performance.now();
+function aimedTrack(): { track: Track; zone: 'head' | 'body'; graze: boolean } | null {
+  const now = performance.now(), aspect = innerWidth / innerHeight;
   // Where people overlap, the bigger one stands in front.
-  const near = [...tracker.tracks].sort((a, b) => b.detection.box.h - a.detection.box.h);
+  const near = tracker.tracks.filter((t) => now - t.seen <= tracker.keep).sort((a, b) => b.detection.box.h - a.detection.box.h);
   for (const track of near) {
-    if (now - track.seen > tracker.keep) continue;
-    const zone = hitZone(track.detection, AIM, innerWidth / innerHeight);
-    if (zone) return { track, zone };
+    const zone = hitZone(track.detection, AIM, aspect);
+    if (zone) return { track, zone, graze: false };
+  }
+  // Pellets also reach whoever is just beside the middle. A scan needs the person right in it.
+  const around = scan ? [] : pellets(spreadOf(weapon, aiming()), aspect);
+  for (const track of near) {
+    if (around.some((p) => hitZone(track.detection, p, aspect))) return { track, zone: 'body', graze: true };
   }
   return null;
 }
@@ -283,6 +365,7 @@ function loop() {
   const now = performance.now();
   look(now);
   tick(now);
+  gunView.draw(now);
   if (firing && weapon.auto) shoot();
   requestAnimationFrame(loop);
 }
@@ -299,14 +382,17 @@ function shoot() {
   drawAmmo();
   sound.shot(weapon.pitch);
   navigator.vibrate?.(18);
-  gun.classList.remove('kick');
-  void gun.offsetWidth; // restarts the animation
-  gun.classList.add('kick');
+  gunView.fire(now);
+  kickSight();
 
   const aimed = aimedTrack();
   if (!aimed) return;
   stats.hits++;
-  const damage = weapon[aimed.zone], label = aimed.zone === 'head' ? 'Kopftreffer' : 'Treffer';
+  // Whoever is close fills the picture. Width counts too, because the legs are often cut off.
+  const { box } = aimed.track.detection;
+  const size = Math.max(box.h, ((box.w * innerWidth) / innerHeight) * 1.6) / zoom;
+  const damage = Math.round(damageOf(weapon, aimed.zone, size) * (aimed.graze ? GRAZE : 1));
+  const label = aimed.graze ? 'Streifschuss' : aimed.zone === 'head' ? 'Kopftreffer' : 'Treffer';
   const player = who(aimed.track);
   if (!player) {
     if (players.length) { stats.unsure++; float('Treffer', 'aber wer?', 'unsure'); } else float(`+${damage}`, label, aimed.zone);
@@ -329,18 +415,21 @@ function shoot() {
 function stopReload() {
   clearTimeout(reloadTimer);
   reloadTimer = 0;
-  gun.classList.remove('reloading');
+  gunView.stopReload();
+  drawSight();
 }
 
 function reload() {
   if (reloadTimer || ammo.get(weapon.id) === weapon.magazine) return;
-  gun.classList.add('reloading');
+  gunView.startReload(performance.now());
+  sound.reload(weapon.reload / 1000);
   const { id, magazine } = weapon;
   reloadTimer = window.setTimeout(() => {
     ammo.set(id, magazine);
     stopReload();
     drawAmmo();
   }, weapon.reload);
+  drawSight();
   drawAmmo();
 }
 
@@ -460,6 +549,7 @@ async function start() {
     detector = await createDetector('pose', 'GPU');
     stats.started = performance.now();
     game.dataset.screen = 'play';
+    gunView.equip(weapon, performance.now());
     void keepAwake();
     // Android can go fullscreen and lock landscape, the iPhone can do neither in the browser.
     document.documentElement.requestFullscreen?.()
@@ -494,16 +584,10 @@ async function tutorial() {
 function setup() {
   $('title').innerHTML = wordmark();
   gunImages = renderWeapons(WEAPONS);
-  $('weapons').replaceChildren(...WEAPONS.map((w) => {
-    const button = el('button', 'weapon'), image = document.createElement('img');
-    button.dataset.id = w.id;
-    image.src = gunImages.get(w.id)!.side;
-    image.alt = '';
-    button.append(image, el('span', '', w.name));
-    button.addEventListener('click', () => { stopReload(); weapon = w; drawWeapon(); });
-    return button;
-  }));
-  drawWeapon();
+  gunView = new GunView($<HTMLCanvasElement>('gun-canvas'));
+  drawWeapons();
+  mountSight();
+  $('arsenal-close').addEventListener('click', () => { $('arsenal').hidden = true; });
 
   $('go').addEventListener('click', () => void start());
   $('how').addEventListener('click', () => void tutorial());
@@ -519,9 +603,9 @@ function setup() {
   }
   $('reload').addEventListener('click', reload);
   $('zoom').addEventListener('click', () => {
-    zoom = ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.length]!;
-    video.style.transform = `scale(${zoom})`;
-    $('zoom').textContent = `${String(zoom).replace('.', ',')}×`;
+    const { zooms } = SIGHTS[weapon.id];
+    setZoom(zooms[(zooms.indexOf(zoom) + 1) % zooms.length]!);
+    sound.sight();
   });
   $('torch').addEventListener('click', () => void switchTorch(!torch?.on));
   $('scan').addEventListener('click', startScan);

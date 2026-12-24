@@ -21,8 +21,9 @@
       <div id="shade"></div>
       <div id="tags"></div>
       <div id="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
+      <div id="sight" aria-hidden="true"><svg id="sight-art" viewBox="-100 -100 200 200"></svg></div>
       <div id="floats"></div>
-      <div id="gun"><span id="flash"></span><img id="gun-image" alt="" /></div>
+      <div id="gun"><canvas id="gun-canvas"></canvas></div>
 
       <section id="hud">
         <header>
@@ -98,6 +99,13 @@
             <button id="reset" class="pill">Spieler löschen</button>
           </footer>
           <p id="panel-status" role="status"></p>
+        </div>
+      </section>
+
+      <section id="arsenal" hidden>
+        <div class="card">
+          <header><div><h2>Waffen</h2><p>Zum Testen sind alle frei. Später kaufst du sie vor jeder Runde.</p></div><button id="arsenal-close" class="pill">Schließen</button></header>
+          <div id="arsenal-list"></div>
         </div>
       </section>
 

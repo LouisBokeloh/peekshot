@@ -41,7 +41,7 @@ export const STEPS: Step[] = [
   {
     id: 'soon', length: 12, still: 1, phone: false, shots: [],
     title: 'Bald: Runden und Waffenshop',
-    text: 'Vor jeder Runde kaufst du dir neue Waffen. Drei kannst du jetzt schon ausprobieren.',
+    text: 'Vor jeder Runde kaufst du dir neue Waffen. Alle sieben kannst du jetzt schon ausprobieren.',
   },
 ];
 
