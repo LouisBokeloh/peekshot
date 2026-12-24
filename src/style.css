@@ -24,7 +24,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 
 #game { position: fixed; inset: 0; overflow: hidden; }
 #game > * { position: absolute; }
-#camera { inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.15s ease-out; }
+#camera { inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(var(--lift, 1)); transition: transform 0.15s ease-out, filter 0.4s; }
 #shade { inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgb(5 7 14 / 0.6)), linear-gradient(rgb(5 7 14 / 0.4), transparent 26%); }
 #tags, #floats { inset: 0; pointer-events: none; }
 
@@ -93,6 +93,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #notice { position: absolute; top: calc(var(--top) + 64px); left: 50%; translate: -50%; width: max-content; max-width: 70%; padding: 7px 14px; border-radius: 12px; background: var(--glass); font-size: 14px; text-align: center; pointer-events: none; }
 #notice:empty { display: none; }
 #zoom { position: absolute; left: var(--left); bottom: var(--bottom); }
+#torch { position: absolute; left: var(--left); bottom: calc(var(--bottom) + 70px); }
+#torch svg { width: 26px; }
+#torch[aria-pressed="true"] { background: var(--lime); color: var(--ink); }
 #weapons { position: absolute; left: calc(var(--left) + 72px); bottom: var(--bottom); display: flex; gap: 8px; }
 .weapon { width: 84px; height: 58px; border-radius: 14px; background: var(--glass); border: 1.5px solid var(--line); overflow: hidden; position: relative; }
 .weapon img { position: absolute; width: 104px; max-width: none; left: -11px; top: -13px; filter: brightness(2.1); }
@@ -108,7 +111,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #reload.low strong { color: var(--rose); }
 
 /* Being out */
-#camera { filter: none; }
 #game.is-out #camera { filter: grayscale(1) brightness(0.45); }
 #game.is-out :is(#hud, #gun, #crosshair, #tags, #floats) { display: none; }
 #out { inset: 0; z-index: 1; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-content: center; align-items: center; column-gap: 40px; padding: 16px max(8vw, var(--right)) 16px max(8vw, var(--left)); background: radial-gradient(ellipse at center, transparent 20%, rgb(120 8 36 / 0.62)); animation: out-in 0.35s ease-out; }
@@ -232,10 +234,10 @@ h1 { font-size: clamp(48px, 9vw, 92px); line-height: 0.95; letter-spacing: -0.04
 .card { width: min(680px, 100%); max-height: 100%; overflow: auto; touch-action: pan-y; padding: 16px 20px; border-radius: 24px; background: #131826; border: 1px solid var(--line); }
 .card header, .card footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 h2 { font-size: 22px; letter-spacing: -0.02em; }
-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin: 12px 0; }
-dl div { padding: 8px 11px; white-space: nowrap; border-radius: 14px; background: rgb(255 255 255 / 0.05); }
-dt { color: var(--soft); font-size: 11.5px; }
-dd { margin: 2px 0 0; font-size: 18px; font-weight: 750; font-variant-numeric: tabular-nums; }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(94px, 1fr)); gap: 7px; margin: 10px 0; }
+dl div { padding: 7px 10px; white-space: nowrap; border-radius: 14px; background: rgb(255 255 255 / 0.05); }
+dt { color: var(--soft); font-size: 11px; letter-spacing: -0.01em; }
+dd { margin: 2px 0 0; font-size: 17px; font-weight: 750; font-variant-numeric: tabular-nums; }
 fieldset { border: 0; padding: 0; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
 legend { float: left; width: 112px; color: var(--soft); font-size: 14px; }
 fieldset button { flex: 1; min-height: 44px; border-radius: 14px; background: rgb(255 255 255 / 0.06); border: 1.5px solid transparent; font-weight: 650; font-size: 14px; }

@@ -5,6 +5,7 @@ import { decide, scoresFor, signature, type Known, type Pixels, type Signature }
 import { sound, unlockSound } from './sound';
 import { Tracker, type Track } from './tracker';
 import { Life } from './life';
+import { LightMeter, TOO_DARK, Torch, drawBrighter } from './low-light';
 import { OutView } from './out-view';
 import { MAX_HP, WEAPONS, type Weapon } from './weapons';
 import { playIntro, wordmark } from './intro';
@@ -30,6 +31,11 @@ const frameCtx = frame.getContext('2d', { alpha: false })!;
 // A small copy for reading colours, so the big one can stay on the GPU.
 const small = document.createElement('canvas');
 const smallCtx = small.getContext('2d', { alpha: false, willReadFrequently: true })!;
+// In a dark room the detector gets this brighter version instead.
+const lifted = document.createElement('canvas');
+const liftedCtx = lifted.getContext('2d', { alpha: false })!;
+const meter = new LightMeter();
+let torch: Torch | undefined;
 
 let detector: Detector | undefined;
 let switching = false;
@@ -78,6 +84,7 @@ function report(): string {
     `Verlauf je Minute: ${perMinute().map((v) => v.toFixed(1)).join(', ') || 'noch zu kurz'}`,
     `Schüsse: ${stats.shots}, Treffer: ${stats.hits}, davon unklar wer: ${stats.unsure}`,
     `Gescannte Spieler: ${players.length}`,
+    `Helligkeit: ${meter.now.mean.toFixed(0)} von 255, verstärkt: ${meter.now.dark ? `${meter.now.gain.toFixed(1)}-fach, neues Bild zählt ${Math.round(meter.now.fresh * 100)} %` : 'nein'}, Taschenlampe: ${torch?.on ? 'an' : torch?.available ? 'aus' : 'nicht verfügbar'}`,
   ].join('\n');
 }
 
@@ -198,13 +205,20 @@ function look(now: number) {
     frame.height = height;
     small.width = width / 2;
     small.height = Math.round(height / 2);
+    lifted.width = width;
+    lifted.height = height;
   }
+  const light = meter.measure(video, crop);
+  // Drawn half transparent over the frames before, this averages them and the noise fades.
+  frameCtx.globalAlpha = light.fresh;
   frameCtx.drawImage(video, crop.x, crop.y, crop.w, crop.h, 0, 0, width, height);
+  if (light.dark) drawBrighter(liftedCtx, frame, light.gain);
+  adviseLight(now);
 
   let found: Detection[];
   const start = performance.now();
   try {
-    found = detector.detect(frame, start);
+    found = detector.detect(light.dark ? lifted : frame, start);
     failures = 0;
   } catch (error) {
     console.error(error);
@@ -215,7 +229,8 @@ function look(now: number) {
 
   let pixels: Pixels | undefined;
   if (found.length && (players.length > 1 || scan)) {
-    smallCtx.drawImage(frame, 0, 0, small.width, small.height);
+    // Always brought to the same brightness, so a scan made in good light still fits in the dark.
+    drawBrighter(smallCtx, frame, light.gain);
     pixels = smallCtx.getImageData(0, 0, small.width, small.height);
   }
   if (found.length) everSeen = true;
@@ -232,6 +247,26 @@ function look(now: number) {
   const target = aimed && who(aimed.track);
   crosshair.classList.toggle('on', !!aimed && (!target || target.life.state(performance.now()) === 'alive'));
   if (scan) collect(aimed?.track, pixels, now);
+}
+
+let darkSince = 0;
+let advised = false;
+/** Says once what helps when it stays dark, and brightens the view of the player as well. */
+function adviseLight(now: number) {
+  const { dark, mean, gain } = meter.now;
+  video.style.setProperty('--lift', dark ? Math.min(2, 1 + (gain - 1) * 0.4).toFixed(1) : '1');
+  if (!dark) { darkSince = 0; return; }
+  darkSince ||= now;
+  if (advised || scan || torch?.on || now - darkSince < 2500) return;
+  if (mean >= TOO_DARK && !torch?.available) return;
+  advised = true;
+  notice(torch?.available ? 'Ziemlich dunkel hier. Mit der Taschenlampe triffst du besser.' : 'Hier ist es zu dunkel. Mach eine Lampe an, sonst werden Spieler übersehen.', 6000);
+}
+
+async function switchTorch(on: boolean) {
+  if (!torch) return;
+  if (!await torch.set(on)) notice('Die Taschenlampe geht in diesem Browser nicht.');
+  $('torch').setAttribute('aria-pressed', String(torch.on));
 }
 
 let countdowns = '';
@@ -354,6 +389,7 @@ function drawPanel() {
     ['Erste → letzte Min.', minutes.length ? `${minutes[0]!.toFixed(0)} → ${minutes.at(-1)!.toFixed(0)}` : 'läuft noch'],
     ['Treffer', `${stats.hits} von ${stats.shots}`],
     ['Unklar wer', String(stats.unsure)],
+    [meter.now.dark ? 'Licht, verstärkt' : 'Licht', `${Math.round((meter.now.mean / 255) * 100)} %`],
   ];
   $('metrics').replaceChildren(...values.map(([name, value]) => {
     const row = el('div');
@@ -418,6 +454,8 @@ async function start() {
       });
     }
     await video.play();
+    torch = new Torch((video.srcObject as MediaStream).getVideoTracks()[0]!);
+    $('torch').hidden = !torch.available;
     status.textContent = 'Erkennung wird geladen, beim ersten Mal etwa 20 MB …';
     detector = await createDetector('pose', 'GPU');
     stats.started = performance.now();
@@ -485,6 +523,7 @@ function setup() {
     video.style.transform = `scale(${zoom})`;
     $('zoom').textContent = `${String(zoom).replace('.', ',')}×`;
   });
+  $('torch').addEventListener('click', () => void switchTorch(!torch?.on));
   $('scan').addEventListener('click', startScan);
   $('scan-cancel').addEventListener('click', endScan);
 
@@ -522,7 +561,11 @@ function setup() {
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { firing = false; return; }
-    if (game.dataset.screen !== 'start') { void keepAwake(); void video.play(); }
+    if (game.dataset.screen !== 'start') {
+      void keepAwake();
+      void video.play();
+      if (torch?.on) void switchTorch(true); // the phone turns it off in the background
+    }
   });
   document.addEventListener('contextmenu', (event) => event.preventDefault());
 }
