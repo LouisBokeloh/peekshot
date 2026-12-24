@@ -14,6 +14,11 @@ export class Life {
   private backAt = 0;
   private shieldUntil = 0;
 
+  /** In rounds nobody comes back before the next one starts. */
+  constructor(readonly returns = true) {}
+
+  revive() { this.hp = MAX_HP; }
+
   state(now: number): State {
     if (!this.hp) return 'out';
     return now < this.shieldUntil ? 'shield' : 'alive';
@@ -24,7 +29,7 @@ export class Life {
     this.hp = Math.max(0, this.hp - damage);
     if (this.hp) return 'hit';
     this.outs++;
-    this.backAt = now + RESPAWN_MS;
+    this.backAt = this.returns ? now + RESPAWN_MS : Infinity;
     return 'out';
   }
 
