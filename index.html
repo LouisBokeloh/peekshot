@@ -43,6 +43,16 @@
         </div>
       </section>
 
+      <section id="out" role="alert" hidden>
+        <div class="out-text">
+          <h2>Du bist raus</h2>
+          <p>Getroffen von <strong id="out-by"></strong></p>
+        </div>
+        <div id="out-ring"><strong id="out-seconds"></strong></div>
+        <p class="out-hint">Such dir einen neuen Platz. Gleich geht es weiter.</p>
+      </section>
+      <section id="back" role="status" hidden><strong>Zurück im Spiel</strong><span>Du bist kurz geschützt</span></section>
+
       <section id="scanner">
         <div id="ring"></div>
         <p id="scan-text"></p>
@@ -81,6 +91,7 @@
           </fieldset>
           <footer>
             <button id="copy" class="primary">Messwerte kopieren</button>
+            <button id="preview-out" class="pill">Raus-Anzeige</button>
             <button id="reset" class="pill">Spieler löschen</button>
           </footer>
           <p id="panel-status" role="status"></p>

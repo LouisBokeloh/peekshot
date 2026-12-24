@@ -32,6 +32,12 @@ export const sound = {
     tone(2400, 2000, 0.1, 0.25, 'triangle', 0.09);
   },
   out: () => [660, 880, 1320].forEach((f, i) => tone(f, f, 0.16, 0.25, 'triangle', 0.08 * i)),
+  tick: (urgent: boolean) => tone(urgent ? 880 : 560, urgent ? 880 : 560, 0.08, 0.2, 'sine'),
+  died: () => {
+    tone(420, 60, 0.7, 0.35, 'sawtooth');
+    tone(210, 40, 0.9, 0.3, 'square', 0.08);
+  },
+  back: () => [440, 660, 990].forEach((f, i) => tone(f, f, 0.14, 0.25, 'triangle', 0.07 * i)),
   empty: () => tone(200, 150, 0.05, 0.2, 'square'),
   scanned: () => {
     tone(700, 700, 0.09, 0.2, 'sine');

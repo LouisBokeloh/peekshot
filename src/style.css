@@ -85,7 +85,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .player p span:last-child { font-variant-numeric: tabular-nums; }
 .player div { height: 6px; margin-top: 6px; border-radius: 3px; background: rgb(255 255 255 / 0.16); overflow: hidden; }
 .player div i { display: block; height: 100%; border-radius: 3px; background: var(--c); transform-origin: left; transition: transform 0.18s; }
-.player.down { opacity: 0.55; }
+.player.out { background: rgb(11 14 22 / 0.85); }
+.player.out p span:last-child { color: #ff9aac; }
+.player.out div i { opacity: 0.45; transition: transform 1s linear; }
+.player.shield { border-color: var(--c); }
+.tag.gone { opacity: 0.75; --c: #aeb7cc !important; }
 #notice { position: absolute; top: calc(var(--top) + 64px); left: 50%; translate: -50%; width: max-content; max-width: 70%; padding: 7px 14px; border-radius: 12px; background: var(--glass); font-size: 14px; text-align: center; pointer-events: none; }
 #notice:empty { display: none; }
 #zoom { position: absolute; left: var(--left); bottom: var(--bottom); }
@@ -102,6 +106,26 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #reload strong { font-size: 22px; }
 #reload small { color: var(--soft); font-size: 13px; }
 #reload.low strong { color: var(--rose); }
+
+/* Being out */
+#camera { filter: none; }
+#game.is-out #camera { filter: grayscale(1) brightness(0.45); }
+#game.is-out :is(#hud, #gun, #crosshair, #tags, #floats) { display: none; }
+#out { inset: 0; z-index: 1; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-content: center; align-items: center; column-gap: 40px; padding: 16px max(8vw, var(--right)) 16px max(8vw, var(--left)); background: radial-gradient(ellipse at center, transparent 20%, rgb(120 8 36 / 0.62)); animation: out-in 0.35s ease-out; }
+.out-text h2 { font-size: clamp(42px, 8.4vw, 92px); line-height: 0.96; font-weight: 900; font-style: italic; letter-spacing: -0.045em; text-shadow: 0 4px 24px rgb(0 0 0 / 0.5); animation: out-slam 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.out-text p { margin-top: 12px; font-size: 19px; }
+.out-hint { grid-column: 1; margin-top: 10px; color: #e3e8f6; font-size: 16px; line-height: 1.4; }
+#out-ring { --p: 0; grid-column: 2; grid-row: 1 / 3; position: relative; width: min(46vh, 210px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: rgb(11 14 22 / 0.7); }
+#out-ring::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--lime) calc(var(--p) * 1%), rgb(255 255 255 / 0.18) 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 11px), #000 calc(100% - 10px)); mask: radial-gradient(closest-side, transparent calc(100% - 11px), #000 calc(100% - 10px)); }
+#out-seconds { font-size: min(27vh, 124px); line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
+#out-seconds.beat { animation: beat 0.35s ease-out; }
+#back { inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 6px; padding-bottom: 26vh; pointer-events: none; box-shadow: inset 0 0 0 5px var(--lime), inset 0 0 70px rgb(200 255 77 / 0.35); animation: back 2s ease-in forwards; }
+#back strong { font-size: clamp(28px, 5vw, 46px); font-weight: 900; font-style: italic; color: var(--lime); text-shadow: 0 2px 14px #000; }
+#back span { padding: 4px 12px; border-radius: 10px; background: var(--glass); font-size: 15px; }
+@keyframes out-in { from { opacity: 0; } }
+@keyframes out-slam { from { opacity: 0; transform: scale(1.7) rotate(-4deg); } }
+@keyframes beat { from { transform: scale(1.35); } }
+@keyframes back { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
 
 /* Scanning a player */
 #scanner { inset: 0; display: none; place-content: center; justify-items: center; }
@@ -254,7 +278,7 @@ fieldset button[aria-pressed="true"] { border-color: var(--lime); color: var(--l
   .weapon img { width: 84px; left: -10px; top: -7px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #gun.kick, #rotate svg, #tutorial-card.in .words { animation: none; }
+  .out-text h2, #out-seconds.beat, #gun.kick, #rotate svg, #tutorial-card.in .words { animation: none; }
   .float { animation-name: fade; transform: translate(44px, -60px); }
   @keyframes fade { 70% { opacity: 1; } 100% { opacity: 0; } }
 }
