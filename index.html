@@ -32,6 +32,10 @@
           </button>
           <div id="players"></div>
           <button id="scan" class="pill">+ Spieler scannen</button>
+          <div id="match" hidden>
+            <div><strong id="match-time"></strong><small id="match-label"></small></div>
+            <div><strong id="match-score"></strong><small id="match-money"></small></div>
+          </div>
         </header>
         <p id="notice" role="status"></p>
         <button id="zoom" class="round" aria-label="Zoom">1×</button>
@@ -53,7 +57,7 @@
           <p>Getroffen von <strong id="out-by"></strong></p>
         </div>
         <div id="out-ring"><strong id="out-seconds"></strong></div>
-        <p class="out-hint">Such dir einen neuen Platz. Gleich geht es weiter.</p>
+        <p id="out-hint" class="out-hint">Such dir einen neuen Platz. Gleich geht es weiter.</p>
       </section>
       <section id="back" role="status" hidden><strong>Zurück im Spiel</strong><span>Du bist kurz geschützt</span></section>
 
@@ -61,6 +65,38 @@
         <div id="ring"></div>
         <p id="scan-text"></p>
         <button id="scan-cancel" class="pill">Abbrechen</button>
+      </section>
+
+      <section id="countdown" role="status" hidden><span id="countdown-label"></span><strong id="countdown-number"></strong></section>
+
+      <section id="lobby">
+        <div class="lobby-side">
+          <h2>Wer spielt mit?</h2>
+          <div id="lobby-people"></div>
+          <button id="lobby-scan" class="pill">+ Gegner scannen</button>
+        </div>
+        <div class="lobby-main">
+          <h2>Modus</h2>
+          <div id="lobby-modes"></div>
+          <footer>
+            <button id="lobby-start" class="primary">Spiel starten</button>
+            <button id="lobby-practise" class="pill">Frei üben</button>
+            <p id="lobby-why" role="status"></p>
+          </footer>
+        </div>
+      </section>
+
+      <section id="result" role="status" hidden>
+        <div class="card">
+          <p id="result-eyebrow" class="eyebrow"></p>
+          <h2 id="result-title"></h2>
+          <table id="result-table"></table>
+          <p id="result-next"></p>
+          <footer id="result-buttons">
+            <button id="result-again" class="primary">Nochmal</button>
+            <button id="result-lobby" class="pill">Modus oder Spieler ändern</button>
+          </footer>
+        </div>
       </section>
 
       <section id="start">
@@ -95,16 +131,19 @@
           </fieldset>
           <footer>
             <button id="copy" class="primary">Messwerte kopieren</button>
-            <button id="preview-out" class="pill">Raus-Anzeige</button>
-            <button id="reset" class="pill">Spieler löschen</button>
-          </footer>
+            <button id="to-lobby" class="pill">Zur Lobby</button>
+            <button id="preview-out" class="pill">Raus-Anzeige</button>          </footer>
           <p id="panel-status" role="status"></p>
         </div>
       </section>
 
       <section id="arsenal" hidden>
         <div class="card">
-          <header><div><h2>Waffen</h2><p>Zum Testen sind alle frei. Später kaufst du sie vor jeder Runde.</p></div><button id="arsenal-close" class="pill">Schließen</button></header>
+          <header>
+            <h2 id="arsenal-title">Waffen</h2>
+            <p id="shop-purse" hidden><strong id="shop-money"></strong><span id="shop-time"></span></p>
+            <button id="arsenal-close" class="pill">Schließen</button>
+          </header>
           <div id="arsenal-list"></div>
         </div>
       </section>
