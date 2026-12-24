@@ -50,6 +50,19 @@ export interface WeaponImages {
   muzzle: { x: number; y: number };
 }
 
+export function buildGun(weapon: Weapon): THREE.Group {
+  const gun = new THREE.Group();
+  for (const [size, at, color, glow] of PARTS[weapon.id]) {
+    const material = glow
+      ? new THREE.MeshBasicMaterial({ color })
+      : new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.25 });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+    mesh.position.set(...at);
+    gun.add(mesh);
+  }
+  return gun;
+}
+
 /** Renders each weapon once to images. During play only CSS moves them, so the GPU stays free for the detector. */
 export function renderWeapons(weapons: Weapon[]): Map<Weapon['id'], WeaponImages> {
   const images = new Map<Weapon['id'], WeaponImages>();
@@ -67,15 +80,7 @@ export function renderWeapons(weapons: Weapon[]): Map<Weapon['id'], WeaponImages
     const sun = new THREE.DirectionalLight(0xffffff, 3);
     sun.position.set(-3, 5, 3);
     scene.add(sun);
-    const gun = new THREE.Group();
-    for (const [size, at, color, glow] of PARTS[weapon.id]) {
-      const material = glow
-        ? new THREE.MeshBasicMaterial({ color })
-        : new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.25 });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
-      mesh.position.set(...at);
-      gun.add(mesh);
-    }
+    const gun = buildGun(weapon);
     gun.position.set(0.95, -0.35, 0.3);
     gun.rotation.y = 0.12;
     scene.add(gun);

@@ -5,6 +5,8 @@ import { decide, scoresFor, signature, type Known, type Pixels, type Signature }
 import { sound, unlockSound } from './sound';
 import { Tracker, type Track } from './tracker';
 import { MAX_HP, WEAPONS, type Weapon } from './weapons';
+import { playIntro, wordmark } from './intro';
+import { runTutorial } from './tutorial';
 import { renderWeapons, type WeaponImages } from './weapon-view';
 
 interface Player extends Known { name: string; colour: string; hp: number; outs: number }
@@ -416,7 +418,20 @@ async function keepAwake() {
   try { await navigator.wakeLock?.request('screen'); } catch { /* not vital */ }
 }
 
+const SEEN = 'peekshot.tutorial-seen';
+// Private windows can refuse storage. Then the tutorial simply shows again.
+const tutorialSeen = () => { try { return !!localStorage.getItem(SEEN); } catch { return false; } };
+const rememberTutorial = () => { try { localStorage.setItem(SEEN, '1'); } catch { /* see above */ } };
+
+async function tutorial() {
+  const end = await runTutorial(gunImages.get('rifle')!.held);
+  rememberTutorial();
+  $('go').focus({ preventScroll: true });
+  if (end === 'play') await start();
+}
+
 function setup() {
+  $('title').innerHTML = wordmark();
   gunImages = renderWeapons(WEAPONS);
   $('weapons').replaceChildren(...WEAPONS.map((w) => {
     const button = el('button', 'weapon'), image = document.createElement('img');
@@ -430,6 +445,7 @@ function setup() {
   drawWeapon();
 
   $('go').addEventListener('click', () => void start());
+  $('how').addEventListener('click', () => void tutorial());
   const fire = $('fire');
   fire.addEventListener('pointerdown', (event) => {
     fire.setPointerCapture(event.pointerId);
@@ -484,3 +500,4 @@ function setup() {
 }
 
 setup();
+void playIntro($('intro'), !tutorialSeen()).then(() => { if (!tutorialSeen()) void tutorial(); });
