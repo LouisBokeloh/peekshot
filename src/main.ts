@@ -2,23 +2,27 @@ import './style.css';
 import { createDetector, type Delegate, type Detector, type Model } from './detector';
 import { hitZone, visibleCrop, type Detection } from './geometry';
 import { decide, scoresFor, signature, type Known, type Pixels, type Signature } from './identity';
+import { $, el } from './dom';
+import { Lobby } from './lobby';
+import { Match, type Entry, type Mode } from './match';
+import { MatchView, amount } from './match-view';
 import { sound, unlockSound } from './sound';
 import { Tracker, type Track } from './tracker';
 import { Life } from './life';
 import { LightMeter, TOO_DARK, Torch, drawBrighter } from './low-light';
 import { OutView } from './out-view';
 import { DRAW_MS } from './gun-pose';
-import { MAX_HP, WEAPONS, damageOf, weaponById, type Weapon } from './weapons';
+import { MAX_HP, WEAPONS, damageOf, weaponById, type Weapon, type WeaponId } from './weapons';
 import { GRAZE, SIGHTS, looksThroughSight, pellets, spreadOf } from './sights';
 import { playIntro, wordmark } from './intro';
 import { runTutorial } from './tutorial';
 import { GunView, renderWeapons, type WeaponImages } from './weapon-view';
 
-interface Player extends Known { name: string; colour: string; life: Life }
+interface Player extends Known, Entry { life: Life }
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const game = $('game'), video = $<HTMLVideoElement>('camera'), crosshair = $('crosshair');
 
+/** One for every opponent this phone can remember. */
 const COLOURS = ['#ff7a90', '#6fc3ff', '#c8ff4d', '#c9a0ff', '#5fe3c0'];
 const UNKNOWN = '#ffffff';
 const AIM = { x: 0.5, y: 0.5 };
@@ -43,8 +47,12 @@ let switching = false;
 let tracker = new Tracker();
 let players: Player[] = [];
 /** The own health. Until phones are connected, only the preview can take it away. */
-const me = new Life();
+let me = new Life();
 const outView = new OutView();
+/** The running game. Without one, the player practises freely. */
+let match: Match | undefined;
+const matchView = new MatchView();
+let lobby: Lobby;
 let zoom = 1;
 let weapon: Weapon = weaponById('rifle');
 const slots: Weapon[] = [weapon, weaponById('pistol')];
@@ -92,13 +100,6 @@ function report(): string {
 }
 
 // --- Drawing the interface --------------------------------------------------
-function el(tag: string, className = '', text = ''): HTMLElement {
-  const node = document.createElement(tag);
-  node.className = className;
-  node.textContent = text;
-  return node;
-}
-
 let noticeTimer = 0;
 function notice(text: string, ms = 2500) {
   $('notice').textContent = text;
@@ -112,9 +113,9 @@ function drawPlayers() {
     const card = el('div', `player ${state}`);
     card.style.setProperty('--c', p.colour);
     const line = el('p'), bar = el('div'), fill = el('i');
-    line.append(el('span', '', p.name), el('span', '', hp ? String(hp) : `raus, ${p.life.secondsLeft(now)}`));
+    line.append(el('span', '', p.name), el('span', '', hp ? String(hp) : p.life.returns ? `raus, ${p.life.secondsLeft(now)}` : 'raus'));
     // While out, the bar fills up again until the player is back.
-    fill.style.transform = `scaleX(${hp ? hp / MAX_HP : p.life.waited(now)})`;
+    fill.style.transform = `scaleX(${hp ? hp / MAX_HP : p.life.returns ? p.life.waited(now) : 0})`;
     bar.append(fill);
     card.append(line, bar);
     return card;
@@ -129,13 +130,23 @@ function drawWeapons() {
     image.alt = '';
     button.append(image, el('span', '', w.name));
     button.setAttribute('aria-pressed', String(w === weapon));
-    button.addEventListener('click', () => (w === weapon ? openArsenal() : take(w)));
+    button.addEventListener('click', () => (w !== weapon ? take(w) : freeChoice() ? openArsenal() : undefined));
     return button;
   };
   const all = el('button', 'weapon all', 'Alle Waffen');
   all.addEventListener('click', openArsenal);
-  $('weapons').replaceChildren(...slots.map(slot), all);
+  $('weapons').replaceChildren(...slots.map(slot), ...(freeChoice() ? [all] : []));
   drawAmmo();
+}
+/** In rounds weapons are bought, and the ladder hands them out. */
+const freeChoice = () => !match || match.mode.id === 'ffa';
+const shopping = () => !!match?.mode.rounds && match.phase === 'ready';
+
+/** Puts exactly these weapons in the hands, with full magazines if wanted. */
+function carry(ids: WeaponId[], fresh: boolean) {
+  slots.splice(0, slots.length, ...new Set(ids.map(weaponById)));
+  if (fresh) for (const w of WEAPONS) ammo.set(w.id, w.magazine);
+  if (weapon === slots[0]) { if (fresh) stopReload(); drawWeapons(); } else take(slots[0]!);
 }
 
 /** Takes a weapon in the hand. One that is not carried yet replaces the current one. */
@@ -185,24 +196,40 @@ function kickSight() {
 
 function openArsenal() {
   const most = (value: (w: Weapon) => number) => Math.max(...WEAPONS.map(value));
-  const rate = (w: Weapon) => 1000 / w.delay;
+  const rate = (w: Weapon) => 1000 / w.delay, shop = shopping();
   $('arsenal-list').replaceChildren(...WEAPONS.map((w) => {
     const card = el('button', 'offer'), image = document.createElement('img'), stats = el('div', 'stats');
     image.src = gunImages.get(w.id)!.side;
     image.alt = '';
     const title = el('div', 'offer-title');
-    title.append(el('strong', '', w.name), el('span', '', w.price ? String(w.price) : 'frei'));
+    const mine = match?.fighter('me'), owned = shop && mine!.weapon === w.id;
+    title.append(el('strong', '', w.name), el('span', '', owned ? 'deine' : !w.price ? 'frei' : shop || !match ? amount(w.price) : ''));
     for (const [name, share] of [['Schaden', w.body / most((x) => x.body)], ['Tempo', rate(w) / most(rate)], ['Magazin', w.magazine / most((x) => x.magazine)]] as const) {
       const bar = el('i');
       bar.style.setProperty('--v', String(Math.max(0.06, share)));
       stats.append(el('small', '', name), bar);
     }
     card.append(image, title, el('p', '', w.role), stats);
-    card.setAttribute('aria-pressed', String(w === weapon));
-    card.addEventListener('click', () => { $('arsenal').hidden = true; take(w); });
+    card.setAttribute('aria-pressed', String(shop ? owned : w === weapon));
+    card.disabled = shop && !owned && !match!.affords('me', w.id);
+    card.addEventListener('click', () => {
+      if (!shop) { $('arsenal').hidden = true; take(w); return; }
+      if (!match?.buy('me', w.id)) return;
+      carry([w.id, 'pistol'], true);
+      openArsenal();
+    });
     return card;
   }));
+  $('arsenal-title').textContent = shop ? 'Waffe kaufen' : 'Waffen';
+  $('shop-purse').hidden = !shop;
+  $('arsenal-close').textContent = shop ? 'Bereit' : 'Schließen';
   $('arsenal').hidden = false;
+}
+
+function closeArsenal() {
+  $('arsenal').hidden = true;
+  // Nobody else is connected yet, so nobody has to be waited for.
+  if (shopping()) match!.hurry(performance.now());
 }
 
 function drawAmmo() {
@@ -236,7 +263,7 @@ function drawTags(tracks: Track[]) {
     const now = performance.now(), state = player?.life.state(now);
     node.classList.toggle('gone', state === 'out');
     node.firstElementChild!.textContent = !player ? (players.length ? 'Wer ist das?' : 'Person erkannt')
-      : state === 'out' ? `${player.name} ist raus, noch ${player.life.secondsLeft(now)}`
+      : state === 'out' ? `${player.name} ist raus${player.life.returns ? `, noch ${player.life.secondsLeft(now)}` : ''}`
         : state === 'shield' ? `${player.name} ist geschützt` : player.name;
   }
 }
@@ -354,11 +381,87 @@ async function switchTorch(on: boolean) {
 let countdowns = '';
 /** Moves everything on that depends on time alone. */
 function tick(now: number) {
-  for (const p of players) p.life.update(now);
-  me.update(now);
+  if (match) tickMatch(match, now);
+  else {
+    for (const p of players) p.life.update(now);
+    me.update(now);
+  }
   outView.update(me, now, { name: players[0]?.name ?? 'Spieler 1', colour: players[0]?.colour ?? COLOURS[0]! });
   const next = players.map((p) => `${p.life.state(now)}${p.life.secondsLeft(now)}`).join();
   if (next !== countdowns) { countdowns = next; drawPlayers(); }
+}
+
+// --- A game -----------------------------------------------------------------
+function startMatch(mode: Mode, entries: Entry[]) {
+  const now = performance.now();
+  match = new Match(mode, entries, now);
+  me = match.fighter('me').life;
+  for (const p of players) {
+    p.life = match.fighter(p.id).life;
+    p.colour = match.fighter(p.id).colour;
+  }
+  matchView.hide();
+  enterPlay();
+  // In a free-for-all everybody keeps what they had in hand.
+  carry(mode.id === 'ladder' ? [match.fighter('me').weapon] : mode.rounds ? ['pistol'] : [weapon.id, weapon.id === 'pistol' ? 'rifle' : 'pistol'], true);
+  if (mode.rounds) openArsenal();
+}
+
+function tickMatch(running: Match, now: number) {
+  const mine = running.fighter('me');
+  for (const event of running.update(now)) {
+    if (event.type === 'ready') {
+      $('result').hidden = true;
+      carry([mine.weapon, 'pistol'], true);
+      openArsenal();
+      drawPlayers();
+    } else if (event.type === 'fight') {
+      $('arsenal').hidden = running.mode.rounds || $('arsenal').hidden;
+      sound.back();
+      notice('Los!', 1200);
+    } else if (event.type === 'round' || event.type === 'over') {
+      firing = false;
+      $('arsenal').hidden = true;
+      matchView.showResult(running);
+    }
+  }
+  if (running.mode.id === 'ladder' && running.phase === 'fight' && weapon.id !== mine.weapon) {
+    carry([mine.weapon], true);
+    notice(`Nächste Waffe: ${weapon.name}`);
+  }
+  matchView.update(running, now, !$('arsenal').hidden);
+}
+
+function endMatch() {
+  match = undefined;
+  me = new Life();
+  // A game in teams paints everybody in the colour of the team.
+  for (const p of players) { p.life = new Life(); p.colour = COLOURS[Number(p.id.slice(1)) - 1]!; }
+  matchView.hide();
+  $('arsenal').hidden = true;
+  countdowns = '';
+}
+
+function enterPlay() {
+  game.dataset.screen = 'play';
+  $('match').hidden = !match;
+  $('scan').hidden = !!match;
+  drawPlayers();
+}
+
+function openLobby() {
+  endMatch();
+  firing = false;
+  setZoom(1);
+  game.dataset.screen = 'lobby';
+  $('notice').textContent = '';
+  lobby.draw();
+}
+
+function removePlayer(id: string) {
+  players = players.filter((p) => p.id !== id);
+  tracker = new Tracker();
+  lobby.draw();
 }
 
 function loop() {
@@ -374,6 +477,7 @@ function loop() {
 function shoot() {
   const now = performance.now();
   if (now < nextShot || reloadTimer || game.dataset.screen !== 'play' || me.state(now) === 'out') return;
+  if (match && match.phase !== 'fight') return;
   const left = ammo.get(weapon.id)!;
   if (left === 0) { sound.empty(); reload(); return; }
   nextShot = now + weapon.delay;
@@ -399,7 +503,7 @@ function shoot() {
     sound.hit();
     return;
   }
-  const result = player.life.hit(damage, now);
+  const result = match ? match.hit('me', player.id, damage, now) : player.life.hit(damage, now);
   if (result === 'ignored') return;
   if (result === 'hit') {
     float(`+${damage}`, label, aimed.zone);
@@ -434,9 +538,11 @@ function reload() {
 }
 
 // --- Scanning a player ------------------------------------------------------
+let scanFrom = 'play';
 function startScan() {
-  if (players.length >= COLOURS.length) { notice('Mehr als fünf Spieler gehen im Prototyp nicht.'); return; }
-  scan = { samples: [], last: 0 };
+  if (players.length >= COLOURS.length) return;
+  scanFrom = game.dataset.screen!;
+  scan ={ samples: [], last: 0 };
   $('ring').style.setProperty('--p', '0');
   game.dataset.screen = 'scan';
   $('scan-text').textContent = 'Ziel auf die Person. Man sollte sie ganz sehen.';
@@ -454,8 +560,9 @@ function collect(track: Track | undefined, pixels: Pixels | undefined, now: numb
   $('scan-text').textContent = 'Gut so. Jetzt einmal langsam im Kreis drehen.';
   $('ring').style.setProperty('--p', String((scan.samples.length / SCAN_SAMPLES) * 100));
   if (scan.samples.length < SCAN_SAMPLES) return;
-  const index = players.length;
-  players.push({ id: `p${index + 1}`, name: `Spieler ${index + 1}`, colour: COLOURS[index]!, life: new Life(), samples: scan.samples });
+  // Somebody may have been removed before, so take the first number and colour that are free.
+  const index = COLOURS.findIndex((_, i) => !players.some((p) => p.id === `p${i + 1}`));
+  players.push({ id: `p${index + 1}`, name: `Spieler ${index + 1}`, colour: COLOURS[index]!, team: index % 2 ? 0 : 1, life: new Life(), samples: scan.samples });
   tracker = new Tracker();
   sound.scanned();
   endScan();
@@ -464,8 +571,7 @@ function collect(track: Track | undefined, pixels: Pixels | undefined, now: numb
 
 function endScan() {
   scan = null;
-  game.dataset.screen = 'play';
-  drawPlayers();
+  if (scanFrom === 'lobby') { game.dataset.screen = 'lobby'; lobby.draw(); } else enterPlay();
 }
 
 // --- Measurement panel ------------------------------------------------------
@@ -489,6 +595,11 @@ function drawPanel() {
     b.disabled = switching;
     b.setAttribute('aria-pressed', String(b.dataset.model === detector?.model || b.dataset.delegate === detector?.delegate));
   }
+}
+
+function closePanel() {
+  $('panel').hidden = true;
+  clearInterval(panelTimer);
 }
 
 function panelStatus(text: string, error = false) {
@@ -548,14 +659,13 @@ async function start() {
     status.textContent = 'Erkennung wird geladen, beim ersten Mal etwa 20 MB …';
     detector = await createDetector('pose', 'GPU');
     stats.started = performance.now();
-    game.dataset.screen = 'play';
     gunView.equip(weapon, performance.now());
+    openLobby();
     void keepAwake();
     // Android can go fullscreen and lock landscape, the iPhone can do neither in the browser.
     document.documentElement.requestFullscreen?.()
       .then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape'))
       .catch(() => undefined);
-    notice('Ziel auf jemanden und schieß. Ab zwei Gegnern erst alle scannen.', 6000);
     requestAnimationFrame(loop);
   } catch (error) {
     console.error(error);
@@ -587,7 +697,16 @@ function setup() {
   gunView = new GunView($<HTMLCanvasElement>('gun-canvas'));
   drawWeapons();
   mountSight();
-  $('arsenal-close').addEventListener('click', () => { $('arsenal').hidden = true; });
+  $('arsenal-close').addEventListener('click', closeArsenal);
+  lobby = new Lobby(() => players, {
+    scan: startScan,
+    remove: removePlayer,
+    practise: () => { enterPlay(); carry([weapon.id, weapon.id === 'pistol' ? 'rifle' : 'pistol'], true); notice('Ziel auf jemanden und schieß. Ab zwei Gegnern erst alle scannen.', 6000); },
+    start: startMatch,
+  });
+  $('result-again').addEventListener('click', () => startMatch(match!.mode, lobby.entries()));
+  $('result-lobby').addEventListener('click', openLobby);
+  $('to-lobby').addEventListener('click', () => { closePanel(); openLobby(); });
 
   $('go').addEventListener('click', () => void start());
   $('how').addEventListener('click', () => void tutorial());
@@ -617,7 +736,7 @@ function setup() {
     drawPanel();
     panelTimer = window.setInterval(drawPanel, 1000);
   });
-  $('panel-close').addEventListener('click', () => { $('panel').hidden = true; clearInterval(panelTimer); });
+  $('panel-close').addEventListener('click', closePanel);
   $('panel').addEventListener('click', (event) => {
     const { model, delegate } = (event.target as HTMLElement).dataset;
     if (detector && (model || delegate)) {
@@ -633,15 +752,11 @@ function setup() {
     );
   });
   $('preview-out').addEventListener('click', () => {
-    $('panel').hidden = true;
-    clearInterval(panelTimer);
-    me.hit(MAX_HP, performance.now());
-  });
-  $('reset').addEventListener('click', () => {
-    players = [];
-    tracker = new Tracker();
-    drawPlayers();
-    panelStatus('Alle gescannten Spieler sind gelöscht.');
+    closePanel();
+    const now = performance.now(), result = match
+      ? players.some((p) => match!.hit(p.id, 'me', MAX_HP, now) !== 'ignored')
+      : me.hit(MAX_HP, now) !== 'ignored';
+    if (!result) notice('Geht gerade nicht. Dafür muss ein Gegner im Spiel sein.');
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { firing = false; return; }

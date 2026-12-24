@@ -12,9 +12,13 @@ export class OutView {
   /** Call this for every frame. `by` is whoever fired the last shot. */
   update(life: Life, now: number, by: { name: string; colour: string }) {
     const out = life.state(now) === 'out';
-    if (out && !this.shown) this.open(by);
-    if (!out && this.shown) this.close();
-    if (!out) return;
+    if (out && !this.shown) {
+      this.open(by);
+      $('out-hint').textContent = life.returns ? 'Such dir einen neuen Platz. Gleich geht es weiter.' : 'In der nächsten Runde bist du wieder dabei.';
+    }
+    if (!out && this.shown) this.close(life.returns);
+    $('out-ring').hidden = !life.returns;
+    if (!out || !life.returns) return;
     const left = life.secondsLeft(now);
     $('out-ring').style.setProperty('--p', String(life.waited(now) * 100));
     if (left === this.second) return;
@@ -41,10 +45,11 @@ export class OutView {
     navigator.vibrate?.([180, 80, 260]);
   }
 
-  private close() {
+  private close(protectedNow: boolean) {
     this.shown = false;
     $('out').hidden = true;
     $('game').classList.remove('is-out');
+    if (!protectedNow) return;
     $('back').hidden = false;
     this.backTimer = window.setTimeout(() => { $('back').hidden = true; }, 2000);
     sound.back();
