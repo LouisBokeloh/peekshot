@@ -500,4 +500,4 @@ function setup() {
 }
 
 setup();
-void playIntro($('intro')).then(() => { if (!tutorialSeen()) void tutorial(); });
+void playIntro($('intro'), !tutorialSeen()).then(() => { if (!tutorialSeen()) void tutorial(); });

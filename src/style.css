@@ -128,27 +128,46 @@ h1 { font-size: clamp(48px, 9vw, 92px); line-height: 0.95; letter-spacing: -0.04
 .mark .o { position: absolute; left: 0; bottom: 0.09em; width: 0.64em; height: 0.64em; stroke-width: 6.5; stroke-linecap: butt; overflow: visible; }
 .mark .dot { fill: var(--rose); stroke: none; }
 
-#intro { inset: 0; z-index: 5; display: grid; place-items: center; background: radial-gradient(circle at center, #171d2e, var(--ink) 65%); overflow: hidden; font-size: clamp(60px, 15vw, 150px); }
+#intro { inset: 0; z-index: 5; display: grid; place-items: center; background: radial-gradient(circle at center, #232c4d, var(--ink) 70%); overflow: hidden; font-size: clamp(60px, min(20vw, 34vh), 170px); }
 #intro.leave { opacity: 0; transition: opacity 0.3s; pointer-events: none; }
-#intro .mark { animation: recoil 0.4s 1.62s ease-out; }
-#intro .peek { display: inline-flex; overflow: hidden; padding: 0.12em 0.05em 0.1em; margin: -0.12em -0.05em -0.1em; }
-#intro .peek .l { transform: translateY(125%); animation: rise 0.42s calc(0.62s + var(--i) * 0.045s) cubic-bezier(0.2, 1.5, 0.4, 1) forwards; }
-/* The two e's are the eyes: they look over the edge first. */
-#intro .peek .l:nth-child(2), #intro .peek .l:nth-child(3) { animation: spy 0.95s 0.1s ease-in-out forwards; }
-#intro .shot .l:not(.target) { opacity: 0; animation: slam 0.28s calc(1.62s + var(--i) * 0.03s) cubic-bezier(0.2, 1.3, 0.4, 1) forwards; }
-#intro .o { opacity: 0; animation: hunt 1s 0.62s cubic-bezier(0.5, 0, 0.2, 1) forwards, fire 0.35s 1.62s ease-out; }
+#intro > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Cinema bars slide away with the impact. */
+#intro .bars { position: absolute; inset: 0; }
+#intro .bars::before, #intro .bars::after { content: ""; position: absolute; left: 0; right: 0; height: 9%; background: #05070d; transition: transform 0.25s ease-out; }
+#intro .bars::before { top: 0; }
+#intro .bars::after { bottom: 0; }
+#intro.logo .bars::before { transform: translateY(-101%); }
+#intro.logo .bars::after { transform: translateY(101%); }
+#intro .hunter { position: absolute; left: 50%; top: 50%; width: min(46vh, 46vw); aspect-ratio: 1; margin: calc(min(46vh, 46vw) / -2); color: #fff; stroke-width: 2.2; opacity: 0; filter: drop-shadow(0 0 6px rgb(0 0 0 / 0.6)); }
+#intro.hunt .hunter { opacity: 1; animation: stalk 0.55s cubic-bezier(0.45, 0, 0.2, 1) both; }
+#intro.locked .hunter { color: var(--rose); stroke-width: 3; animation: snap 0.3s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+#intro .blast { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle, #fff 0 22%, #e6ffa6 45%, var(--lime)); }
+#intro.logo .blast { animation: blast 0.5s ease-out; }
+#intro .mark { position: relative; visibility: hidden; filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.55)); }
+#intro.logo .mark { visibility: visible; animation: recoil 0.45s 0.52s ease-out; }
+#intro.logo .peek .l { animation: land 0.42s calc(0.06s + var(--i) * 0.05s) cubic-bezier(0.2, 1.45, 0.4, 1) both; }
+#intro.logo .shot .l:not(.target) { animation: slam 0.3s calc(0.52s + var(--i) * 0.03s) cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+#intro.logo .o { animation: arrive 0.48s 0.06s cubic-bezier(0.6, 0, 0.3, 1) both, fire 0.4s 0.52s ease-out; }
 #intro .burst { position: absolute; left: 0.32em; bottom: 0.41em; width: 0; height: 0; }
-#intro .burst b { position: absolute; width: 2.4em; height: 2.4em; margin: -1.2em; border-radius: 50%; opacity: 0; background: radial-gradient(circle, #fff 0 9%, #e6ffa6 20%, rgb(200 255 77 / 0.4) 38%, transparent 66%); animation: boom 0.38s 1.62s ease-out; }
-#intro .burst i { position: absolute; width: 16px; height: 3px; margin: -1.5px -8px; border-radius: 2px; background: var(--lime); opacity: 0; transform: rotate(var(--a)); animation: spark 0.55s 1.62s ease-out; }
+#intro .burst > * { position: absolute; opacity: 0; }
+#intro .burst b { width: 2.4em; height: 2.4em; margin: -1.2em; border-radius: 50%; background: radial-gradient(circle, #fff 0 9%, #e6ffa6 20%, rgb(200 255 77 / 0.4) 38%, transparent 66%); }
+#intro .burst em { width: 1em; height: 1em; margin: -0.5em; border-radius: 50%; border: 0.05em solid var(--lime); }
+#intro .burst i { width: 18px; height: 3px; margin: -1.5px -9px; border-radius: 2px; background: var(--lime); transform: rotate(var(--a)); }
 #intro .burst i:nth-child(3n) { background: var(--rose); }
-@keyframes spy { 0% { transform: translateY(125%); } 24% { transform: translateY(52%); } 38% { transform: translate(-7%, 52%); } 56% { transform: translate(8%, 52%); } 68% { transform: translateY(58%); } 86% { transform: translateY(-7%); } 100% { transform: none; } }
-@keyframes rise { to { transform: none; } }
-@keyframes hunt { 0% { opacity: 0; transform: translate(2.2em, -2em) scale(2.6) rotate(80deg); } 30% { opacity: 1; } 55% { transform: translate(-1.9em, 0.5em) scale(1.7) rotate(-20deg); } 100% { opacity: 1; transform: none; } }
-@keyframes fire { 0% { transform: scale(1.7); stroke: #fff; } 100% { transform: none; } }
+#intro.logo .burst b { animation: boom 0.4s 0.52s ease-out; }
+#intro.logo .burst em { animation: wave 0.6s 0.52s ease-out; }
+#intro.logo .burst i { animation: spark 0.6s 0.52s ease-out; }
+@keyframes stalk { 0% { opacity: 0; transform: translate(70%, -60%) scale(2) rotate(60deg); } 45% { opacity: 1; transform: translate(-48%, 16%) scale(1.35) rotate(-14deg); } 100% { transform: none; } }
+@keyframes snap { 0% { transform: scale(1.3); } 100% { transform: scale(0.86) rotate(90deg); } }
+@keyframes blast { 0%, 12% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes land { 0% { opacity: 0; transform: translateY(-0.9em) scale(2.2) rotate(-8deg); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes arrive { 0% { opacity: 0; transform: scale(9) rotate(-120deg); } 35% { opacity: 0.8; } 100% { opacity: 1; transform: none; } }
+@keyframes fire { 0% { transform: scale(1.8); stroke: #fff; } 100% { transform: none; } }
 @keyframes slam { 0% { opacity: 0; transform: translateX(-0.5em) scale(1.5); } 100% { opacity: 1; transform: none; } }
-@keyframes recoil { 0% { transform: none; } 18% { transform: translate(-14px, 7px) rotate(-2deg); } 45% { transform: translate(6px, -3px) rotate(0.8deg); } 100% { transform: none; } }
-@keyframes boom { 0% { opacity: 1; transform: scale(0.3); } 100% { opacity: 0; transform: scale(1.5); } }
-@keyframes spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(24px); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(calc(var(--d) * 1.7)) scaleX(0.3); } }
+@keyframes recoil { 0% { transform: none; } 18% { transform: translate(-16px, 8px) rotate(-2.2deg); } 45% { transform: translate(7px, -4px) rotate(0.9deg); } 100% { transform: none; } }
+@keyframes boom { 0% { opacity: 1; transform: scale(0.3); } 100% { opacity: 0; transform: scale(1.6); } }
+@keyframes wave { 0% { opacity: 1; transform: scale(0.4); } 100% { opacity: 0; transform: scale(5); border-width: 0.004em; } }
+@keyframes spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(24px); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(calc(var(--d) * 1.8)) scaleX(0.3); } }
 
 /* Tutorial */
 .actions { display: flex; align-items: center; gap: 12px; }
