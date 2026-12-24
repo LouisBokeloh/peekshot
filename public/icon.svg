@@ -1,1 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#0b0e16"/><g fill="none" stroke="#c8ff4d" stroke-width="34" stroke-linecap="round"><circle cx="256" cy="256" r="112"/><path d="M256 84v88M256 340v88M84 256h88M340 256h88"/></g><circle cx="256" cy="256" r="22" fill="#ff4d6d"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Everything important stays inside the middle 80 %, Android may cut the rest into any shape. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="32%" r="85%"><stop offset="0" stop-color="#36437a"/><stop offset="0.55" stop-color="#171d33"/><stop offset="1" stop-color="#0b0e16"/></radialGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2ff94"/><stop offset="1" stop-color="#aee52c"/></linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7d93"/><stop offset="1" stop-color="#f23c60"/></linearGradient>
+    <clipPath id="lens"><circle cx="256" cy="256" r="118"/></clipPath>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g clip-path="url(#lens)">
+    <rect x="130" y="130" width="252" height="252" fill="#0d1120"/>
+    <circle cx="256" cy="272" r="83" fill="url(#skin)"/>
+    <ellipse cx="227" cy="252" rx="23" ry="28" fill="#fff"/>
+    <ellipse cx="289" cy="252" rx="23" ry="28" fill="#fff"/>
+    <circle cx="236" cy="255" r="13" fill="#0b0e16"/>
+    <circle cx="298" cy="255" r="13" fill="#0b0e16"/>
+    <rect x="130" y="294" width="252" height="100" fill="#46558f"/>
+    <rect x="130" y="294" width="252" height="13" fill="#7f91da"/>
+  </g>
+  <g fill="#c8ff4d">
+    <rect x="237" y="58" width="38" height="66" rx="12"/>
+    <rect x="237" y="388" width="38" height="66" rx="12"/>
+    <rect x="58" y="237" width="66" height="38" rx="12"/>
+    <rect x="388" y="237" width="66" height="38" rx="12"/>
+  </g>
+  <g fill="none" stroke="url(#ring)" stroke-width="38">
+    <circle cx="256" cy="256" r="130"/>
+  </g>
+</svg>

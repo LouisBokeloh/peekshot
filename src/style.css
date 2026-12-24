@@ -114,12 +114,75 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .hero { max-width: 460px; }
 .eyebrow { color: var(--lime); font-weight: 750; font-size: 14px; }
 h1 { font-size: clamp(48px, 9vw, 92px); line-height: 0.95; letter-spacing: -0.045em; font-weight: 900; font-style: italic; margin: 6px 0 12px; }
-h1 span { color: var(--lime); }
 .lead { color: var(--soft); font-size: 18px; line-height: 1.4; margin-bottom: 22px; }
 #start-status { min-height: 22px; margin-top: 12px; color: var(--soft); font-size: 14px; line-height: 1.45; }
 #start-status.error, #panel-status.error { color: #ff9aac; }
 #start ul { list-style: none; padding: 0; display: grid; gap: 10px; }
 #start li { padding: 14px 18px; border-radius: 18px; background: rgb(255 255 255 / 0.06); border: 1px solid rgb(255 255 255 / 0.08); font-size: 15px; line-height: 1.4; }
+
+/* Wordmark */
+.mark { display: inline-flex; font-weight: 900; font-style: italic; letter-spacing: -0.045em; line-height: 0.95; white-space: nowrap; }
+.mark .l { display: inline-block; }
+.mark .shot { color: var(--lime); display: inline-flex; }
+.mark .target { position: relative; width: 0.62em; height: 0.95em; margin: 0 0.02em; }
+.mark .o { position: absolute; left: 0; bottom: 0.09em; width: 0.64em; height: 0.64em; stroke-width: 6.5; stroke-linecap: butt; overflow: visible; }
+.mark .dot { fill: var(--rose); stroke: none; }
+
+#intro { inset: 0; z-index: 5; display: grid; place-items: center; background: radial-gradient(circle at center, #171d2e, var(--ink) 65%); overflow: hidden; font-size: clamp(60px, 15vw, 150px); }
+#intro.leave { opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+#intro .mark { animation: recoil 0.4s 1.62s ease-out; }
+#intro .peek { display: inline-flex; overflow: hidden; padding: 0.12em 0.05em 0.1em; margin: -0.12em -0.05em -0.1em; }
+#intro .peek .l { transform: translateY(125%); animation: rise 0.42s calc(0.62s + var(--i) * 0.045s) cubic-bezier(0.2, 1.5, 0.4, 1) forwards; }
+/* The two e's are the eyes: they look over the edge first. */
+#intro .peek .l:nth-child(2), #intro .peek .l:nth-child(3) { animation: spy 0.95s 0.1s ease-in-out forwards; }
+#intro .shot .l:not(.target) { opacity: 0; animation: slam 0.28s calc(1.62s + var(--i) * 0.03s) cubic-bezier(0.2, 1.3, 0.4, 1) forwards; }
+#intro .o { opacity: 0; animation: hunt 1s 0.62s cubic-bezier(0.5, 0, 0.2, 1) forwards, fire 0.35s 1.62s ease-out; }
+#intro .burst { position: absolute; left: 0.32em; bottom: 0.41em; width: 0; height: 0; }
+#intro .burst b { position: absolute; width: 2.4em; height: 2.4em; margin: -1.2em; border-radius: 50%; opacity: 0; background: radial-gradient(circle, #fff 0 9%, #e6ffa6 20%, rgb(200 255 77 / 0.4) 38%, transparent 66%); animation: boom 0.38s 1.62s ease-out; }
+#intro .burst i { position: absolute; width: 16px; height: 3px; margin: -1.5px -8px; border-radius: 2px; background: var(--lime); opacity: 0; transform: rotate(var(--a)); animation: spark 0.55s 1.62s ease-out; }
+#intro .burst i:nth-child(3n) { background: var(--rose); }
+@keyframes spy { 0% { transform: translateY(125%); } 24% { transform: translateY(52%); } 38% { transform: translate(-7%, 52%); } 56% { transform: translate(8%, 52%); } 68% { transform: translateY(58%); } 86% { transform: translateY(-7%); } 100% { transform: none; } }
+@keyframes rise { to { transform: none; } }
+@keyframes hunt { 0% { opacity: 0; transform: translate(2.2em, -2em) scale(2.6) rotate(80deg); } 30% { opacity: 1; } 55% { transform: translate(-1.9em, 0.5em) scale(1.7) rotate(-20deg); } 100% { opacity: 1; transform: none; } }
+@keyframes fire { 0% { transform: scale(1.7); stroke: #fff; } 100% { transform: none; } }
+@keyframes slam { 0% { opacity: 0; transform: translateX(-0.5em) scale(1.5); } 100% { opacity: 1; transform: none; } }
+@keyframes recoil { 0% { transform: none; } 18% { transform: translate(-14px, 7px) rotate(-2deg); } 45% { transform: translate(6px, -3px) rotate(0.8deg); } 100% { transform: none; } }
+@keyframes boom { 0% { opacity: 1; transform: scale(0.3); } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(24px); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(calc(var(--d) * 1.7)) scaleX(0.3); } }
+
+/* Tutorial */
+.actions { display: flex; align-items: center; gap: 12px; }
+#tutorial { inset: 0; z-index: 3; overflow: hidden; background: radial-gradient(circle at 66% 42%, #2c3660, transparent 58%), var(--ink); }
+#tutorial-stage, #tutorial-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#tutorial-skip { position: absolute; top: var(--top); right: var(--right); z-index: 1; }
+#tutorial-card { position: absolute; left: var(--left); top: 50%; translate: 0 -50%; width: min(38%, 400px); padding: 20px; border-radius: 24px; background: rgb(19 24 38 / 0.9); border: 1px solid var(--line); }
+#tutorial-card .words { min-height: 148px; margin: 12px 0 14px; }
+#tutorial-card h2 { font-size: 23px; line-height: 1.12; text-wrap: balance; }
+#tutorial-card p { color: var(--soft); font-size: 15px; line-height: 1.42; margin-top: 8px; }
+#tutorial-card.in .words { animation: step 0.28s ease-out; }
+@keyframes step { from { opacity: 0; transform: translateX(16px); } }
+.progress { display: flex; align-items: center; gap: 12px; }
+.progress small { color: var(--soft); font-size: 12px; white-space: nowrap; }
+#tutorial-dots { display: flex; gap: 5px; flex: 1; }
+#tutorial-dots i { flex: 1; height: 4px; border-radius: 2px; background: rgb(255 255 255 / 0.18); transition: background 0.2s; }
+#tutorial-dots i.on { background: var(--lime); }
+/* The scene inside this frame is drawn by the canvas behind it. */
+#phone { position: absolute; right: calc(var(--right) + 4px); bottom: calc(var(--bottom) + 4px); width: min(26vw, 330px); aspect-ratio: 2; border-radius: 20px; box-shadow: 0 0 0 5px #05070d, 0 0 0 6.5px rgb(255 255 255 / 0.28), 0 18px 40px 4px rgb(0 0 0 / 0.5); color: #fff; }
+/* Rounds the corners of the square picture behind. */
+#phone::before { content: ""; position: absolute; inset: 0; border-radius: 16px; box-shadow: 0 0 0 5px #05070d; }
+#phone > * { position: absolute; }
+#phone-aim { left: 50%; top: 50%; width: 26%; translate: -50% -50%; stroke-width: 3; filter: drop-shadow(0 0 2px #000); }
+#phone.on #phone-aim { color: var(--rose); scale: 0.85; }
+#phone-gun { right: 0; bottom: 0; height: 88%; border-radius: 0 0 16px 0; transform-origin: 80% 100%; }
+#phone.kick #phone-gun { transform: translate(3%, 5%) rotate(-3deg); }
+#phone-hp { left: 50%; top: 9%; translate: -50%; width: 44%; height: 7px; border-radius: 4px; background: rgb(5 7 14 / 0.6); overflow: hidden; }
+#phone-hp-fill { display: block; height: 100%; border-radius: 4px; background: var(--rose); transform-origin: left; transition: transform 0.15s; }
+#phone-tag { left: 50%; top: 7%; translate: -50%; padding: 3px 9px; border-radius: 8px; background: rgb(5 7 14 / 0.72); color: var(--lime); font-size: 12px; font-weight: 750; white-space: nowrap; }
+#phone-tag:empty { display: none; }
+#phone-float { left: 57%; top: 18%; font-size: clamp(17px, 2.4vw, 25px); font-style: italic; font-weight: 900; text-shadow: 0 2px 0 rgb(0 0 0 / 0.6), 0 0 10px #000; }
+#phone-float.head { color: var(--lime); }
+#phone-float.miss { color: var(--soft); }
+#tutorial.flat #tutorial-card { left: 50%; translate: -50% -50%; width: min(420px, 90%); }
 
 /* Measurements */
 #panel { inset: 0; display: grid; place-items: center; padding: 12px var(--right) 12px var(--left); background: rgb(5 7 14 / 0.55); }
@@ -150,16 +213,29 @@ fieldset button[aria-pressed="true"] { border-color: var(--lime); color: var(--l
 
 @media (orientation: portrait) {
   #start { grid-template-columns: 1fr; align-content: center; padding: 32px 24px; }
+  #tutorial { background: radial-gradient(circle at 50% 34%, #2c3660, transparent 60%), var(--ink); }
+  #tutorial-card { left: 16px; right: 16px; width: auto; top: auto; bottom: var(--bottom); translate: none; }
+  #tutorial-card .words { min-height: 112px; }
+  #tutorial.flat #tutorial-card { left: 5%; top: auto; translate: none; }
+  #phone { width: min(58vw, 340px); right: 50%; translate: 50%; bottom: calc(var(--bottom) + 276px); }
+  #phone-float { font-size: 21px; }
 }
 @media (orientation: portrait) and (max-width: 700px) {
   #game:not([data-screen="start"]) #rotate { display: grid; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  #tutorial-card { padding: 16px 18px; }
+  #tutorial-card h2 { font-size: 20px; }
+  #tutorial-card p { font-size: 14px; }
+  #tutorial-card .words { min-height: 136px; margin: 10px 0; }
+  #tutorial-card .primary { min-height: 48px; padding: 0 20px; font-size: 16px; }
 }
 @media (max-width: 740px) {
   .weapon { width: 66px; }
   .weapon img { width: 84px; left: -10px; top: -7px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #gun.kick, #rotate svg { animation: none; }
+  #gun.kick, #rotate svg, #tutorial-card.in .words { animation: none; }
   .float { animation-name: fade; transform: translate(44px, -60px); }
   @keyframes fade { 70% { opacity: 1; } 100% { opacity: 0; } }
 }

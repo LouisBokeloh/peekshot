@@ -6,6 +6,8 @@ It runs in the browser on iPhone and Android, so nobody has to install anything.
 **Status: prototype.** It answers one question: does hit detection by camera work well enough?
 Health is only counted on the shooter's own phone, there is no multiplayer yet.
 
+The first visit opens with a short 3D tutorial. "So geht's" on the start screen shows it again.
+
 ## How it works
 
 - **Seeing people:** MediaPipe pose detection runs on the phone. No server, no paid AI.
